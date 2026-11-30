@@ -61,9 +61,13 @@ type Import struct {
 	ObjectTypeID    string `json:"object_type_id,omitempty"`
 	RowsToImport    *int   `json:"rows_to_import,omitempty"`
 	RowsImported    *int   `json:"rows_imported,omitempty"`
-	// ErrorDownloadURL points to a file listing the rows that were skipped and
-	// why. It can be set even when the import succeeds.
-	ErrorDownloadURL   string `json:"error_download_url,omitempty"`
+	// ErrorDownloadURL is an App API route that returns a link to a CSV of the
+	// rows that were skipped and the reason for each. Send it a GET with your
+	// App API key as a Bearer token. The JSON answer {"url": "..."} holds a
+	// short-lived link to the CSV. ErrorDownloadURL can be set even when the
+	// import succeeds.
+	ErrorDownloadURL string `json:"error_download_url,omitempty"`
+	// WarningDownloadURL is read the same way as ErrorDownloadURL.
 	WarningDownloadURL string `json:"warning_download_url,omitempty"`
 }
 

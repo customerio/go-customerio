@@ -554,7 +554,15 @@ A device file needs these columns:
 
 Any other column is saved as a device attribute.
 
-A device import only adds devices to people who already exist. Rows for unknown people are skipped, and so are tokens repeated for another person. The file at `ErrorDownloadURL` lists the skipped rows with the reason for each. It can be set even when the import succeeds.
+A device import only adds devices to people who already exist. Rows for unknown people are skipped, and so are tokens repeated for another person. `ErrorDownloadURL` can be set even when the import succeeds.
+
+`ErrorDownloadURL` is an App API route that returns a link to the file of skipped rows. Send it a `GET` with your App API key as a Bearer token:
+
+```sh
+curl -H "Authorization: Bearer <extapikey>" "<ErrorDownloadURL>"
+```
+
+The answer is JSON like `{"url": "https://..."}`. That `url` is a short-lived link to a CSV of the skipped rows with the reason for each.
 
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
