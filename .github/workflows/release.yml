@@ -2,12 +2,12 @@ name: Release
 
 # Each export from the private repo lands on main. semantic-release reads the
 # conventional commit subjects since the last tag, tags the next v3 version,
-# writes CHANGELOG.md, and creates the GitHub release. feat is a minor, fix and
+# and creates the GitHub release with the notes. It commits nothing, because
+# main only takes changes through a pull request. feat is a minor, fix and
 # perf are a patch, and other types make no release. See .releaserc.json.
 on:
   # Runs after CI passes on main, so a commit that breaks CI never releases.
-  # Must match the name in main.yml. The release commit has [skip ci], so it
-  # starts no CI run and no second release.
+  # Must match the name in main.yml.
   workflow_run:
     workflows: [ci]
     types: [completed]
@@ -38,8 +38,8 @@ jobs:
       # secret isn't set, the Slack steps are skipped and the release is unaffected.
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_NOTIFY_RELEASES_WEBHOOK_URL }}
     steps:
-      # The App token must be the one checkout persists, since the release commit
-      # pushes past main's protection through the App's bypass.
+      # The release is made with the App token because one made with the default
+      # token would not start the registry check.
       - name: Generate App installation token
         id: generate_token
         uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
@@ -78,8 +78,6 @@ jobs:
             conventional-changelog-conventionalcommits@8
             @semantic-release/github@12.0.9
             @semantic-release/exec@7.1.0
-            @semantic-release/changelog@6.0.3
-            @semantic-release/git@10.0.1
         env:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
 
