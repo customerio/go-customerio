@@ -324,9 +324,8 @@ func (c *APIClient) GetTransactionalMessageLanguage(ctx context.Context, transac
 // UpdateTransactionalMessageContent updates one content variant of a
 // transactional message by sending a PUT to
 // /v1/transactional/{id}/content/{content_id}. Only the fields set in req
-// change. Later sends use the new
-// content, so test it first. Content made in Design Studio, other than SMS,
-// can't be changed this way.
+// change. Later sends use the new content, so test it first. Content made in
+// Design Studio, other than SMS, can't be changed this way.
 func (c *APIClient) UpdateTransactionalMessageContent(ctx context.Context, transactionalID, contentID int, req *UpdateTransactionalContentRequest) (*TransactionalContent, error) {
 	if transactionalID <= 0 {
 		return nil, ParamError{Param: "transactionalID"}
@@ -348,8 +347,7 @@ func (c *APIClient) UpdateTransactionalMessageContent(ctx context.Context, trans
 // UpdateTransactionalMessageLanguage updates the content variant of a
 // transactional message in one language by sending a PUT to
 // /v1/transactional/{id}/language/{language}. Only the fields set in req
-// change. Content made in Design Studio
-// can't be changed this way.
+// change. Content made in Design Studio can't be changed this way.
 func (c *APIClient) UpdateTransactionalMessageLanguage(ctx context.Context, transactionalID int, language string, req *UpdateTransactionalContentRequest) (*TransactionalContent, error) {
 	if transactionalID <= 0 {
 		return nil, ParamError{Param: "transactionalID"}
