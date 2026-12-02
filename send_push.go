@@ -28,12 +28,6 @@ type SendPushRequest struct {
 	// AutoCreate, when true and TransactionalMessageID is a trigger name that
 	// matches no message, creates an empty message with that trigger name.
 	AutoCreate *bool `json:"auto_create,omitempty"`
-	// Platform overrides the devices the message goes to for this send: "all"
-	// (iOS and Android), "ios", "android", "web" or "all_and_web".
-	//
-	// Deprecated: The API marks platform as deprecated and is retiring it on
-	// December 31, 2026. To send to browsers, use a web push message instead.
-	Platform string `json:"platform,omitempty"`
 }
 
 type SendPushResponse struct {

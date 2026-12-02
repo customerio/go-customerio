@@ -403,7 +403,7 @@ func TestSendRequestOptionalFields(t *testing.T) {
 		want map[string]any
 	}{
 		{"email", customerio.SendEmailRequest{AutoCreate: &yes}, map[string]any{"auto_create": true}},
-		{"push", customerio.SendPushRequest{AutoCreate: &yes, Platform: "ios"}, map[string]any{"auto_create": true, "platform": "ios"}},
+		{"push", customerio.SendPushRequest{AutoCreate: &yes}, map[string]any{"auto_create": true}},
 		{"sms", customerio.SendSMSRequest{AutoCreate: &yes, Tracked: &yes}, map[string]any{"auto_create": true, "tracked": true}},
 		{"whatsapp", customerio.SendWhatsAppRequest{From: "+15551234567"}, map[string]any{"from": "+15551234567"}},
 		{"inbox", customerio.SendInboxMessageRequest{AutoCreate: &yes, To: "someone"}, map[string]any{"auto_create": true, "to": "someone"}},
