@@ -654,6 +654,20 @@ fmt.Println(len(page.Identifiers), page.Next) // pass page.Next as Start for the
 
 The other per-person calls take the person's ID the same way: `GetCustomerActivities`, `GetCustomerMessages`, `GetCustomerRelationships`, `GetCustomerSegments`, `GetCustomerSubscriptionPreferences` and `GetCustomerOptouts`. `GetCustomersAttributes` reads up to 100 people in one request. Set `IDType` in a call's options to pass an email or `cio_id` instead of the default `id`; `GetCustomerOptouts` takes an `id` or a `cio_id`. Calls that page return a `Next` value to pass as `Start`.
 
+`UpdateCustomerOptouts` opts a person out of, or back in to, specific senders. `Channel` defaults to SMS; senders you don't list stay as they are:
+
+```go
+err := client.UpdateCustomerOptouts(context.Background(), "42", []customerio.CustomerOptoutUpdate{
+  {From: "+15551234567", Optout: true},                       // SMS
+  {From: "+15559876543", Optout: false, Channel: "whatsapp"}, // opt back in
+})
+if err != nil {
+  // handle error
+}
+```
+
+The change is applied in the background, so `GetCustomerOptouts` may not show it right away.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
