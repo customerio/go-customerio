@@ -489,6 +489,34 @@ fmt.Println(resp.ID)
 
 You can also use `Ids`, `PerUserData`, or `DataFileURL` as the direct recipient field. `BroadcastOptions` carries the per-recipient processing flags (`IDIgnoreMissing`, `EmailIgnoreMissing`, `EmailAddDuplicates`); only the flags that apply to the chosen recipient field are sent — others are dropped to match API expectations.
 
+### Updating a broadcast action
+
+Use `(c *customerio.APIClient).UpdateBroadcastAction` to change a broadcast's message or webhook, and `UpdateBroadcastActionLanguage` to change one of its translations. Both change only the fields you set in `UpdateBroadcastActionRequest`; fields left nil are not sent. Find the action IDs with `GetBroadcastActions`.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+subject := "Our spring sale starts today"
+action, err := client.UpdateBroadcastAction(context.Background(), 2, 96, &customerio.UpdateBroadcastActionRequest{
+  Subject: &subject,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(action.Subject)
+
+// The French translation of the same message.
+subjectFR := "Nos soldes de printemps commencent aujourd'hui"
+_, err = client.UpdateBroadcastActionLanguage(context.Background(), 2, 96, "fr", &customerio.UpdateBroadcastActionRequest{
+  Subject: &subjectFR,
+})
+if err != nil {
+  // handle error
+}
+```
+
+Later sends of the broadcast use the new content. Content made in Design Studio can't be changed this way, except an SMS through `UpdateBroadcastAction`.
+
 ### Adding people to a manual segment
 
 Add customers to a manual segment by segment ID. Pass `customerio.WithSegmentIDType` to interpret the supplied ids as `email` or `cio_id` instead of the default `id`. [Learn more about adding customers to a segment](https://docs.customer.io/integrations/api/track/#tag/track-segments/add_to_segment).

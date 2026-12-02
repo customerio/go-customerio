@@ -330,7 +330,14 @@ type broadcastActionEnvelope struct {
 // doBroadcastRequest sends a GET for the broadcast read calls and decodes a
 // 200 answer into out. Any other status is a *CustomerIOError.
 func (c *APIClient) doBroadcastRequest(ctx context.Context, requestPath string, out any) error {
-	body, statusCode, err := c.doRequest(ctx, "GET", requestPath, nil)
+	return c.sendBroadcastRequest(ctx, "GET", requestPath, nil, out)
+}
+
+// sendBroadcastRequest sends a broadcast call with the given verb and JSON
+// payload (nil for none) and decodes a 200 answer into out. Any other status
+// is a *CustomerIOError.
+func (c *APIClient) sendBroadcastRequest(ctx context.Context, verb, requestPath string, payload, out any) error {
+	body, statusCode, err := c.doRequest(ctx, verb, requestPath, payload)
 	if err != nil {
 		return err
 	}
