@@ -129,6 +129,31 @@ If your account is based in the EU and you do not provide the correct region, we
 
 By default, clients use a 30 second HTTP timeout. To use a custom timeout, transport, or proxy policy, pass your own `*http.Client` with `customerio.WithHTTPClient`.
 
+### One key
+
+With a secret key (`sk_…`), one client covers both APIs. It sends the key as a Bearer token and picks the US or EU region from the key.
+
+```go
+client, err := customerio.NewClient(os.Getenv("CUSTOMERIO_KEY"))
+if err != nil {
+	log.Fatal(err)
+}
+
+// The Track API client: Identify, Track, AddDevice, Suppress, ...
+if err := client.Track().Identify("5", map[string]any{"email": "lucy@example.com"}); err != nil {
+	log.Fatal(err)
+}
+
+// The App API client: SendEmail, TriggerBroadcast, CreateImport, ...
+api, err := client.API()
+if err != nil {
+	log.Fatal(err)
+}
+resp, err := api.SendEmail(ctx, &request)
+```
+
+`NewClient` returns an error if `WithRegion` disagrees with the key's region, or if `WithURL` doesn't start with `https://` (it applies to both APIs). A legacy App API key works too and defaults to `customerio.RegionUS` unless you pass `WithRegion`. A public key (`pk_…`) can track, but `API()` returns a `*customerio.KeyCapabilityError` without making a request.
+
 ### Identify logged in customers
 
 Tracking data of logged in customers is a key part of [Customer.io](https://customer.io). In order to send triggered messages, we must know the email address of the customer to send email or the phone number for SMS.

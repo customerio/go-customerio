@@ -18,6 +18,10 @@ type CustomerIO struct {
 	URL       string
 	UserAgent string
 	Client    HTTPClient
+
+	// bearer sends apiKey as a Bearer token instead of Basic siteID:apiKey.
+	// Only NewClient sets it; NewTrackClient keeps Basic auth.
+	bearer bool
 }
 
 // CustomerIOError is returned by any method that fails at the API level
@@ -173,6 +177,10 @@ func (c *CustomerIO) auth() string {
 
 func (c *CustomerIO) request(ctx context.Context, method, url string, body any) error {
 	respBody, statusCode, err := doHTTP(ctx, c.Client, method, url, c.UserAgent, body, func(req *http.Request) {
+		if c.bearer {
+			req.Header.Set("Authorization", "Bearer "+c.apiKey)
+			return
+		}
 		req.Header.Set("Authorization", fmt.Sprintf("Basic %v", c.auth()))
 	})
 	if err != nil {
