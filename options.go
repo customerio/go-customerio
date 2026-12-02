@@ -15,6 +15,11 @@ type Option interface {
 type option struct {
 	api   func(*APIClient)
 	track func(*CustomerIO)
+
+	// region and url record what WithRegion and WithURL asked for, so
+	// NewClient can check them against the key before building its clients.
+	region Region
+	url    string
 }
 
 func (o option) applyAPI(a *APIClient) {
@@ -60,6 +65,7 @@ func WithRegion(r Region) Option {
 		panic(fmt.Sprintf("customerio: unknown region %q", r))
 	}
 	return option{
+		region: r,
 		api: func(a *APIClient) {
 			a.URL = r.APIURL()
 		},
@@ -85,11 +91,14 @@ func WithHTTPClient(client HTTPClient) Option {
 
 // WithURL overrides the base URL for API requests. Most callers should use
 // WithRegion instead; this is intended for tests or on-premise deployments.
+// With NewClient the URL is used for both the Track and App APIs and must
+// start with https://.
 func WithURL(url string) Option {
 	if url == "" {
 		panic("customerio: WithURL called with empty string")
 	}
 	return option{
+		url: url,
 		api: func(a *APIClient) {
 			a.URL = url
 		},
