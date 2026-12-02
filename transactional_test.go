@@ -93,7 +93,7 @@ func expectTransactionalGet(t *testing.T, req *http.Request, body []byte, path s
 	}
 }
 
-const testTransactionalContent = `{"id":139,"name":"Receipt","created":1552341937,"updated":1552341938,"body":"<p>hi</p>","language":"fr","type":"email","from":"from@example.com","from_id":1,"reply_to":"reply@example.com","reply_to_id":null,"preprocessor":"premailer","recipient":"{{customer.email}}","subject":"Your receipt","cc":"","bcc":"","fake_bcc":false,"preheader_text":"Thanks","body_amp":"","headers":"{\"X-Tag\":\"receipt\"}"}`
+const testTransactionalContent = `{"id":139,"name":"Receipt","created":1552341937,"updated":1552341938,"body":"<p>hi</p>","language":"fr","type":"email","from":"from@example.com","from_id":1,"reply_to":"reply@example.com","reply_to_id":null,"preprocessor":"premailer","recipient":"{{customer.email}}","subject":"Your receipt","cc":"","bcc":"","fake_bcc":false,"preheader_text":"Thanks","body_plain":"hi","body_amp":"","headers":"{\"X-Tag\":\"receipt\"}"}`
 
 func checkTransactionalContent(t *testing.T, c *customerio.TransactionalContent) {
 	t.Helper()
@@ -117,6 +117,44 @@ func checkTransactionalContent(t *testing.T, c *customerio.TransactionalContent)
 	}
 	if c.Headers != `{"X-Tag":"receipt"}` {
 		t.Errorf("unexpected headers: %q", c.Headers)
+	}
+	if c.BodyPlain == nil || *c.BodyPlain != "hi" {
+		t.Errorf("expected body_plain hi, got %v", c.BodyPlain)
+	}
+}
+
+func TestTransactionalContentPushFields(t *testing.T) {
+	cases := []struct {
+		name string
+		json string
+		want customerio.TransactionalContent
+	}{
+		{
+			"custom payload",
+			`{"id":1,"type":"push","recipient":"all","custom_payload":true,"payload_ios":"{\"aps\":{}}","payload_android":"{\"message\":{}}"}`,
+			customerio.TransactionalContent{ID: 1, Type: "push", Recipient: "all", CustomPayload: true, PayloadIOS: `{"aps":{}}`, PayloadAndroid: `{"message":{}}`},
+		},
+		{
+			"silent push",
+			`{"id":2,"type":"push","recipient":"all","push_mode":"background","custom_data":{"k":"v"}}`,
+			customerio.TransactionalContent{ID: 2, Type: "push", Recipient: "all", PushMode: "background", CustomData: map[string]string{"k": "v"}},
+		},
+		{
+			"email has no push fields or body_plain",
+			`{"id":3,"type":"email"}`,
+			customerio.TransactionalContent{ID: 3, Type: "email"},
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var got customerio.TransactionalContent
+			if err := json.Unmarshal([]byte(c.json), &got); err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(got, c.want) {
+				t.Errorf("want %#v got %#v", c.want, got)
+			}
+		})
 	}
 }
 
@@ -288,11 +326,12 @@ func TestUpdateTransactionalMessageContent(t *testing.T) {
 		}
 		// Fields left nil must be absent; an empty ImageURL must be sent.
 		want := map[string]any{
-			"body":      "<p>hi</p>",
-			"subject":   "Your receipt",
-			"image_url": "",
-			"from_id":   float64(1),
-			"headers":   []any{map[string]any{"name": "X-Tag", "value": "receipt"}},
+			"body":       "<p>hi</p>",
+			"subject":    "Your receipt",
+			"image_url":  "",
+			"from_id":    float64(1),
+			"body_plain": "hi",
+			"headers":    []any{map[string]any{"name": "X-Tag", "value": "receipt"}},
 		}
 		if !reflect.DeepEqual(payload, want) {
 			t.Errorf("body mismatch: want %#v got %#v", want, payload)
@@ -300,13 +339,14 @@ func TestUpdateTransactionalMessageContent(t *testing.T) {
 	})
 	defer srv.Close()
 
-	body, subject, imageURL, fromID := "<p>hi</p>", "Your receipt", "", 1
+	body, subject, imageURL, fromID, bodyPlain := "<p>hi</p>", "Your receipt", "", 1, "hi"
 	content, err := api.UpdateTransactionalMessageContent(context.Background(), 2, 139, &customerio.UpdateTransactionalContentRequest{
-		Body:     &body,
-		Subject:  &subject,
-		ImageURL: &imageURL,
-		FromID:   &fromID,
-		Headers:  []customerio.TransactionalHeader{{Name: "X-Tag", Value: "receipt"}},
+		Body:      &body,
+		Subject:   &subject,
+		ImageURL:  &imageURL,
+		FromID:    &fromID,
+		BodyPlain: &bodyPlain,
+		Headers:   []customerio.TransactionalHeader{{Name: "X-Tag", Value: "receipt"}},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -405,7 +445,6 @@ func TestSendRequestOptionalFields(t *testing.T) {
 		{"email", customerio.SendEmailRequest{AutoCreate: &yes}, map[string]any{"auto_create": true}},
 		{"push", customerio.SendPushRequest{AutoCreate: &yes}, map[string]any{"auto_create": true}},
 		{"sms", customerio.SendSMSRequest{AutoCreate: &yes, Tracked: &yes}, map[string]any{"auto_create": true, "tracked": true}},
-		{"whatsapp", customerio.SendWhatsAppRequest{From: "+15551234567"}, map[string]any{"from": "+15551234567"}},
 		{"inbox", customerio.SendInboxMessageRequest{AutoCreate: &yes, To: "someone"}, map[string]any{"auto_create": true, "to": "someone"}},
 		{"in_app", customerio.SendInAppRequest{AutoCreate: &yes}, map[string]any{"auto_create": true}},
 	}

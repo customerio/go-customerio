@@ -14,6 +14,8 @@ type SendSMSRequest struct {
 	SendAt                  *int64            `json:"send_at,omitempty"`
 	Language                *string           `json:"language,omitempty"`
 
+	// From overrides the transactional message's sender: an E.164 phone
+	// number, or Liquid that renders to one.
 	From string `json:"from,omitempty"`
 	To   string `json:"to,omitempty"`
 

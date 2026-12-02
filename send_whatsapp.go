@@ -16,10 +16,6 @@ type SendWhatsAppRequest struct {
 
 	To      string `json:"to,omitempty"`
 	Tracked *bool  `json:"tracked,omitempty"`
-
-	// From is the WhatsApp-approved sender (phone number or sender ID) the
-	// message is from, overriding the transactional message's sender.
-	From string `json:"from,omitempty"`
 }
 
 type SendWhatsAppResponse struct {

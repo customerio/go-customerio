@@ -182,11 +182,26 @@ type TransactionalContent struct {
 	FakeBCC bool `json:"fake_bcc"`
 	// PreheaderText is the preview text shown next to the subject line.
 	PreheaderText string `json:"preheader_text"`
+	// BodyPlain is the plain-text version of an email body. It is nil when
+	// the API leaves it out.
+	BodyPlain *string `json:"body_plain,omitempty"`
 	// BodyAMP is the AMP version of an email body.
 	BodyAMP string `json:"body_amp"`
 	// Headers holds the email headers as a JSON-encoded string, as the API
 	// returns them.
 	Headers string `json:"headers"`
+
+	// CustomPayload is true for a push whose body is a custom payload, held in
+	// PayloadIOS and PayloadAndroid.
+	CustomPayload bool `json:"custom_payload,omitempty"`
+	// PayloadIOS and PayloadAndroid are a custom payload push's JSON payloads
+	// for each platform, as JSON-encoded strings.
+	PayloadIOS     string `json:"payload_ios,omitempty"`
+	PayloadAndroid string `json:"payload_android,omitempty"`
+	// PushMode is "background" for a silent push; empty otherwise.
+	PushMode string `json:"push_mode,omitempty"`
+	// CustomData is a silent push's key-value data.
+	CustomData map[string]string `json:"custom_data,omitempty"`
 }
 
 // TransactionalHeader is one email header in an UpdateTransactionalContentRequest.
@@ -198,9 +213,9 @@ type TransactionalHeader struct {
 }
 
 // UpdateTransactionalContentRequest is the content to write with
-// UpdateTransactionalMessageContent or UpdateTransactionalMessageLanguage. The
-// update overwrites the variant, so set every field you want to keep. Fields
-// left nil are not sent.
+// UpdateTransactionalMessageContent or UpdateTransactionalMessageLanguage.
+// Only the fields you set change; fields left nil are not sent and keep their
+// current values.
 type UpdateTransactionalContentRequest struct {
 	// Body is the message body. It can't be empty for an SMS.
 	Body *string `json:"body,omitempty"`
@@ -215,6 +230,8 @@ type UpdateTransactionalContentRequest struct {
 	Subject *string `json:"subject,omitempty"`
 	// PreheaderText is the preview text shown next to the subject line.
 	PreheaderText *string `json:"preheader_text,omitempty"`
+	// BodyPlain is the plain-text version of an email body.
+	BodyPlain *string `json:"body_plain,omitempty"`
 	// BodyAMP is the AMP version of an email body.
 	BodyAMP *string `json:"body_amp,omitempty"`
 	// Headers are the email headers.
@@ -304,9 +321,10 @@ func (c *APIClient) GetTransactionalMessageLanguage(ctx context.Context, transac
 	return &resp.Content, nil
 }
 
-// UpdateTransactionalMessageContent overwrites one content variant of a
+// UpdateTransactionalMessageContent updates one content variant of a
 // transactional message by sending a PUT to
-// /v1/transactional/{id}/content/{content_id}. Later sends use the new
+// /v1/transactional/{id}/content/{content_id}. Only the fields set in req
+// change. Later sends use the new
 // content, so test it first. Content made in Design Studio, other than SMS,
 // can't be changed this way.
 func (c *APIClient) UpdateTransactionalMessageContent(ctx context.Context, transactionalID, contentID int, req *UpdateTransactionalContentRequest) (*TransactionalContent, error) {
@@ -327,9 +345,10 @@ func (c *APIClient) UpdateTransactionalMessageContent(ctx context.Context, trans
 	return &resp.Content, nil
 }
 
-// UpdateTransactionalMessageLanguage overwrites the content variant of a
+// UpdateTransactionalMessageLanguage updates the content variant of a
 // transactional message in one language by sending a PUT to
-// /v1/transactional/{id}/language/{language}. Content made in Design Studio
+// /v1/transactional/{id}/language/{language}. Only the fields set in req
+// change. Content made in Design Studio
 // can't be changed this way.
 func (c *APIClient) UpdateTransactionalMessageLanguage(ctx context.Context, transactionalID int, language string, req *UpdateTransactionalContentRequest) (*TransactionalContent, error) {
 	if transactionalID <= 0 {
