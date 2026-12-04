@@ -1,26 +1,16 @@
 name: Release
 
-# Each export from the private repo lands on main. semantic-release reads the
-# conventional commit subjects since the last tag, tags the next v3 version,
-# and creates the GitHub release with the notes. It commits nothing, because
-# main only takes changes through a pull request. feat is a minor, fix and
-# perf are a patch, and other types make no release. See .releaserc.json.
+# release-please keeps a release pull request open with the next version and
+# changelog, worked out from the conventional commit titles since the last tag.
+# Merging that pull request creates the vX.Y.Z tag and the GitHub release. feat
+# is a minor, fix, perf and revert are a patch, and other types make no release.
+# A breaking change would propose v4.0.0, which needs a new /v4 module path, so
+# do not merge such a pull request without changing the module path first.
 on:
-  # Runs after CI passes on main, so a commit that breaks CI never releases.
-  # Must match the name in main.yml.
-  workflow_run:
-    workflows: [ci]
-    types: [completed]
+  push:
     branches: [main]
-  workflow_dispatch:
-    inputs:
-      dry_run:
-        description: "Print the next version and notes without releasing"
-        type: boolean
-        default: true
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: release
@@ -29,64 +19,34 @@ concurrency:
 jobs:
   release:
     timeout-minutes: 30
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     env:
       # Secrets can't be read in a step's if, so the steps test this copy. When the
       # secret isn't set, the Slack steps are skipped and the release is unaffected.
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_NOTIFY_RELEASES_WEBHOOK_URL }}
     steps:
-      # The release is made with the App token because one made with the default
-      # token would not start the registry check.
-      - name: Generate App installation token
-        id: generate_token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
-        with:
-          client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CIO_APP_SECRET }}
+      - name: Open or tag a release
+        id: release
+        uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
 
-      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
-        with:
-          fetch-depth: 0
-          token: ${{ steps.generate_token.outputs.token }}
-
-      # Release only the commit CI just passed. If main has moved on, that newer
-      # commit's own CI run releases it.
-      - name: Check main is the commit CI passed
-        id: current
+      # A release made with the default token starts no workflows, so the
+      # registry check is started here instead of by the release event.
+      - name: Start the registry check
+        if: steps.release.outputs.release_created == 'true'
         env:
-          CI_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          if [ -n "$CI_SHA" ] && [ "$(git rev-parse HEAD)" != "$CI_SHA" ]; then
-            echo "Main moved past $CI_SHA, so its own CI run will release it."
-            echo "release=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "release=true" >> "$GITHUB_OUTPUT"
-          fi
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run registry-check.yml --repo "$GITHUB_REPOSITORY" -f version="$TAG_NAME"
 
-      - name: Release with semantic-release
-        id: semantic-release
-        if: steps.current.outputs.release == 'true'
-        uses: cycjimmy/semantic-release-action@b12c8f6015dc215fe37bc154d4ad456dd3833c90 # v6.0.0
-        with:
-          # Pinned to match the mobile SDKs. Bump deliberately.
-          semantic_version: 25.0.5
-          dry_run: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-          extra_plugins: |
-            conventional-changelog-conventionalcommits@8
-            @semantic-release/github@12.0.9
-            @semantic-release/exec@7.1.0
-        env:
-          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
-
-      # Dry runs also report a next version, so they are left out.
       - name: Notify team of release
         if: >-
           env.SLACK_WEBHOOK_URL != '' &&
-          steps.semantic-release.outputs.new_release_published == 'true' &&
-          !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+          steps.release.outputs.release_created == 'true'
         uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
         continue-on-error: true
         with:
@@ -94,7 +54,7 @@ jobs:
           webhook-type: incoming-webhook
           payload: |
             {
-              "text": "Go SDK v${{ steps.semantic-release.outputs.new_release_version }} released",
+              "text": "Go SDK v${{ steps.release.outputs.version }} released",
               "username": "Go deployment bot",
               "icon_url": "https://raw.githubusercontent.com/github/explore/main/topics/go/go.png",
               "channel": "#server-sdk-deployments",
@@ -103,14 +63,14 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Go* SDK v${{ steps.semantic-release.outputs.new_release_version }} released"
+                    "text": "*Go* SDK v${{ steps.release.outputs.version }} released"
                   }
                 },
                 {
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "<https://github.com/${{ github.repository }}/releases/tag/v${{ steps.semantic-release.outputs.new_release_version }}|View the release>"
+                    "text": "<https://github.com/${{ github.repository }}/releases/tag/v${{ steps.release.outputs.version }}|View the release>"
                   }
                 }
               ]
@@ -119,8 +79,7 @@ jobs:
       - name: Notify team of failure
         if: >-
           failure() &&
-          env.SLACK_WEBHOOK_URL != '' &&
-          !(github.event_name == 'workflow_dispatch' && inputs.dry_run)
+          env.SLACK_WEBHOOK_URL != ''
         uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
         continue-on-error: true
         with:
