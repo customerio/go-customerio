@@ -14,8 +14,18 @@ type SendSMSRequest struct {
 	SendAt                  *int64            `json:"send_at,omitempty"`
 	Language                *string           `json:"language,omitempty"`
 
+	// From overrides the transactional message's sender. It must be an E.164
+	// phone number (or Liquid that renders to one); a sender ID is rejected
+	// with a 400.
 	From string `json:"from,omitempty"`
 	To   string `json:"to,omitempty"`
+
+	// AutoCreate, when true and TransactionalMessageID is a trigger name that
+	// matches no message, creates an empty message with that trigger name.
+	AutoCreate *bool `json:"auto_create,omitempty"`
+	// Tracked sets whether link clicks in this SMS are tracked, overriding the
+	// transactional message's own setting.
+	Tracked *bool `json:"tracked,omitempty"`
 }
 
 type SendSMSResponse struct {

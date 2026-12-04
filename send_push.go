@@ -24,6 +24,10 @@ type SendPushRequest struct {
 	CustomPayload json.RawMessage `json:"custom_payload,omitempty"`
 	Device        *Device         `json:"custom_device,omitempty"`
 	Sound         string          `json:"sound,omitempty"`
+
+	// AutoCreate, when true and TransactionalMessageID is a trigger name that
+	// matches no message, creates an empty message with that trigger name.
+	AutoCreate *bool `json:"auto_create,omitempty"`
 }
 
 type SendPushResponse struct {

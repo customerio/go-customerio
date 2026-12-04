@@ -12,6 +12,13 @@ type SendInboxMessageRequest struct {
 	QueueDraft              *bool             `json:"queue_draft,omitempty"`
 	SendAt                  *int64            `json:"send_at,omitempty"`
 	Language                *string           `json:"language,omitempty"`
+
+	// To optionally overrides the recipient. It is rarely needed, since the
+	// message goes to the person in Identifiers.
+	To string `json:"to,omitempty"`
+	// AutoCreate, when true and TransactionalMessageID is a trigger name that
+	// matches no message, creates an empty message with that trigger name.
+	AutoCreate *bool `json:"auto_create,omitempty"`
 }
 
 type SendInboxMessageResponse struct {
