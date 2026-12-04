@@ -159,7 +159,7 @@ func TestTransactionalContentPushFields(t *testing.T) {
 }
 
 func TestListTransactionalMessages(t *testing.T) {
-	response := `{"messages":[{"id":2,"name":"password reset","description":"resets a password","send_to_unsubscribed":true,"link_tracking":true,"open_tracking":false,"hide_message_body":false,"queue_drafts":false,"created_at":1552341937,"updated_at":1552341938},{"id":3,"name":"receipt"}]}`
+	response := `{"messages":[{"id":2,"name":"password reset","description":"resets a password","send_to_unsubscribed":true,"link_tracking":true,"open_tracking":false,"hide_message_body":false,"queue_drafts":false,"trigger_name":"password_reset","created_at":1552341937,"updated_at":1552341938},{"id":3,"name":"receipt","trigger_name":""}]}`
 	api, srv := transactionalAPIServer(t, http.StatusOK, response, func(req *http.Request, body []byte) {
 		expectTransactionalGet(t, req, body, "/v1/transactional")
 	})
@@ -170,7 +170,7 @@ func TestListTransactionalMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []customerio.TransactionalMessage{
-		{ID: 2, Name: "password reset", Description: "resets a password", SendToUnsubscribed: true, LinkTracking: true, CreatedAt: 1552341937, UpdatedAt: 1552341938},
+		{ID: 2, Name: "password reset", Description: "resets a password", SendToUnsubscribed: true, LinkTracking: true, TriggerName: "password_reset", CreatedAt: 1552341937, UpdatedAt: 1552341938},
 		{ID: 3, Name: "receipt"},
 	}
 	if !reflect.DeepEqual(msgs, want) {
@@ -193,7 +193,7 @@ func TestListTransactionalMessagesError(t *testing.T) {
 }
 
 func TestGetTransactionalMessage(t *testing.T) {
-	api, srv := transactionalAPIServer(t, http.StatusOK, `{"message":{"id":2,"name":"password reset","queue_drafts":true}}`, func(req *http.Request, body []byte) {
+	api, srv := transactionalAPIServer(t, http.StatusOK, `{"message":{"id":2,"name":"password reset","queue_drafts":true,"trigger_name":"password_reset"}}`, func(req *http.Request, body []byte) {
 		expectTransactionalGet(t, req, body, "/v1/transactional/2")
 	})
 	defer srv.Close()
@@ -202,7 +202,7 @@ func TestGetTransactionalMessage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if msg.ID != 2 || msg.Name != "password reset" || !msg.QueueDrafts {
+	if msg.ID != 2 || msg.Name != "password reset" || !msg.QueueDrafts || msg.TriggerName != "password_reset" {
 		t.Errorf("unexpected message: %#v", msg)
 	}
 }
@@ -346,12 +346,35 @@ func TestUpdateTransactionalMessageContent(t *testing.T) {
 		ImageURL:  &imageURL,
 		FromID:    &fromID,
 		BodyPlain: &bodyPlain,
-		Headers:   []customerio.TransactionalHeader{{Name: "X-Tag", Value: "receipt"}},
+		Headers:   &[]customerio.TransactionalHeader{{Name: "X-Tag", Value: "receipt"}},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	checkTransactionalContent(t, content)
+}
+
+func TestUpdateTransactionalContentRequestHeaders(t *testing.T) {
+	tests := []struct {
+		name    string
+		headers *[]customerio.TransactionalHeader
+		want    string
+	}{
+		{"nil keeps the current headers", nil, `{}`},
+		{"empty slice clears them", &[]customerio.TransactionalHeader{}, `{"headers":[]}`},
+		{"headers are sent", &[]customerio.TransactionalHeader{{Name: "X-Tag", Value: "receipt"}}, `{"headers":[{"name":"X-Tag","value":"receipt"}]}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			b, err := json.Marshal(customerio.UpdateTransactionalContentRequest{Headers: tt.headers})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if string(b) != tt.want {
+				t.Errorf("want %s got %s", tt.want, b)
+			}
+		})
+	}
 }
 
 func TestUpdateTransactionalMessageContentInvalidParams(t *testing.T) {

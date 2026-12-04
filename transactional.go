@@ -133,6 +133,10 @@ type TransactionalMessage struct {
 	HideMessageBody bool `json:"hide_message_body"`
 	// QueueDrafts is true when messages queue as drafts instead of sending.
 	QueueDrafts bool `json:"queue_drafts"`
+	// TriggerName is the trigger name set for the message, which you can pass
+	// as TransactionalMessageID when sending (with AutoCreate, to create the
+	// message if none matches). It is empty when none is set.
+	TriggerName string `json:"trigger_name"`
 	// CreatedAt and UpdatedAt are unix timestamps in seconds.
 	CreatedAt int64 `json:"created_at"`
 	UpdatedAt int64 `json:"updated_at"`
@@ -234,8 +238,11 @@ type UpdateTransactionalContentRequest struct {
 	BodyPlain *string `json:"body_plain,omitempty"`
 	// BodyAMP is the AMP version of an email body.
 	BodyAMP *string `json:"body_amp,omitempty"`
-	// Headers are the email headers.
-	Headers []TransactionalHeader `json:"headers,omitempty"`
+	// Headers are the email headers. Leave it nil to keep the current headers;
+	// point it at an empty slice to remove them all:
+	//
+	//	Headers: &[]TransactionalHeader{}
+	Headers *[]TransactionalHeader `json:"headers,omitempty"`
 }
 
 // ListTransactionalMessages lists the transactional messages in the workspace
