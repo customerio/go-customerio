@@ -3,8 +3,8 @@ name: Release
 # release-please keeps a release pull request open with the next version and
 # changelog, worked out from the conventional commit titles since the last tag.
 # Merging that pull request creates the vX.Y.Z tag and the GitHub release. feat
-# is a minor, fix and perf are a patch, and other types make no release. A
-# breaking change would propose v4.0.0, which needs a new /v4 module path, so
+# is a minor, fix, perf and revert are a patch, and other types make no release.
+# A breaking change would propose v4.0.0, which needs a new /v4 module path, so
 # do not merge such a pull request without changing the module path first.
 on:
   push:
@@ -21,28 +21,27 @@ jobs:
     timeout-minutes: 30
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: write
     env:
       # Secrets can't be read in a step's if, so the steps test this copy. When the
       # secret isn't set, the Slack steps are skipped and the release is unaffected.
       SLACK_WEBHOOK_URL: ${{ secrets.SLACK_NOTIFY_RELEASES_WEBHOOK_URL }}
     steps:
-      # The App token is used instead of the default token because pull requests
-      # and releases made with the default token start no workflows, so the
-      # release pull request would get no CI checks and the registry check would
-      # not run when the release is published.
-      - name: Generate App installation token
-        id: generate_token
-        uses: actions/create-github-app-token@1b10c78c7865c340bc4f6099eb2f838309f1e8c3 # v3.1.1
-        with:
-          client-id: ${{ secrets.CIO_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CIO_APP_SECRET }}
-
       - name: Open or tag a release
         id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
-        with:
-          token: ${{ steps.generate_token.outputs.token }}
+
+      # A release made with the default token starts no workflows, so the
+      # registry check is started here instead of by the release event.
+      - name: Start the registry check
+        if: steps.release.outputs.release_created == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ steps.release.outputs.tag_name }}
+        run: gh workflow run registry-check.yml --repo "$GITHUB_REPOSITORY" -f version="$TAG_NAME"
 
       - name: Notify team of release
         if: >-
