@@ -617,6 +617,43 @@ curl -H "Authorization: Bearer <extapikey>" "<ErrorDownloadURL>"
 
 The answer is JSON like `{"url": "https://..."}`. That `url` is a short-lived link to a CSV of the skipped rows with the reason for each.
 
+## Looking up customers
+
+The `APIClient` reads people through the App API. Find someone by email with `GetCustomersByEmail`, or by a segment and attribute filter with `SearchCustomers`, then read their profile:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+people, err := client.GetCustomersByEmail(context.Background(), "jane@example.com")
+if err != nil {
+  // handle error
+}
+
+for _, person := range people {
+  customer, err := client.GetCustomerAttributes(context.Background(), person.CioID, customerio.CustomerLookupOptions{
+    IDType: customerio.IdentifierTypeCioID,
+  })
+  if err != nil {
+    // handle error
+  }
+  fmt.Println(customer.Attributes["plan"], customer.Unsubscribed)
+}
+
+// Everyone in segment 4 on the pro plan, 100 at a time.
+page, err := client.SearchCustomers(context.Background(), map[string]any{
+  "and": []any{
+    map[string]any{"segment": map[string]any{"id": 4}},
+    map[string]any{"attribute": map[string]any{"field": "plan", "operator": "eq", "value": "pro"}},
+  },
+}, customerio.SearchCustomersOptions{Limit: 100})
+if err != nil {
+  // handle error
+}
+fmt.Println(len(page.Identifiers), page.Next) // pass page.Next as Start for the next page
+```
+
+The other per-person calls take the person's ID the same way: `GetCustomerActivities`, `GetCustomerMessages`, `GetCustomerRelationships`, `GetCustomerSegments`, `GetCustomerSubscriptionPreferences` and `GetCustomerOptouts`. `GetCustomersAttributes` reads up to 100 people in one request. Set `IDType` in a call's options to pass an email or `cio_id` instead of the default `id`; `GetCustomerOptouts` takes an `id` or a `cio_id`. Calls that page return a `Next` value to pass as `Start`.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
