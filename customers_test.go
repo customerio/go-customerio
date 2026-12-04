@@ -102,7 +102,7 @@ func TestCustomerCallsRejectInvalidParams(t *testing.T) {
 }
 
 func TestGetCustomersByEmail(t *testing.T) {
-	response := `{"results":[{"email":"jane+news@example.com","id":"42","cio_id":"03000001"},{"email":"jane+news@example.com","id":null,"cio_id":"03000002"}]}`
+	response := `{"results":[{"email":"jane+news@example.com","id":"42","cio_id":"03000001"},{"email":"jane+news@example.com","id":null,"cio_id":"03000002"},{"email":"jane+news@example.com","id":"","cio_id":"03000003"}]}`
 	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/customers", url.Values{"email": {"jane+news@example.com"}})
 		// A "+" must reach the API percent-encoded, or it reads as a space.
@@ -116,14 +116,19 @@ func TestGetCustomersByEmail(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(results) != 2 {
-		t.Fatalf("expected 2 results, got %d", len(results))
+	if len(results) != 3 {
+		t.Fatalf("expected 3 results, got %d", len(results))
 	}
 	if results[0].ID == nil || *results[0].ID != "42" || results[0].Email == nil || *results[0].Email != "jane+news@example.com" || results[0].CioID != "03000001" {
 		t.Errorf("unexpected first result: %#v", results[0])
 	}
 	if results[1].ID != nil || results[1].CioID != "03000002" {
 		t.Errorf("unexpected second result: %#v", results[1])
+	}
+	// The API returns id as a plain string here, so a person without an ID
+	// has an ID that points to "", as CustomerIdentifiers documents.
+	if results[2].ID == nil || *results[2].ID != "" || results[2].CioID != "03000003" {
+		t.Errorf("unexpected third result: %#v", results[2])
 	}
 }
 
@@ -167,7 +172,7 @@ func TestGetCustomerAttributesNotFound(t *testing.T) {
 }
 
 func TestGetCustomerActivities(t *testing.T) {
-	response := `{"activities":[{"id":"01AK4N8V8G8KVA4HN8Y50CCZ59","customer_id":"42","customer_identifiers":{"id":"42","email":"person@example.com","cio_id":"03000001"},"type":"event","timestamp":1609957805,"data":{"plan":"pro"},"name":"upgraded"},{"id":"01AK4N8V8G8KVA4HN8Y50CCZ60","customer_id":"42","type":"sent_email","timestamp":1609957800,"data":{"delivery_id":"dgOq6QWq6QUDAAF2"},"delivery_id":"dgOq6QWq6QUDAAF2","delivery_type":"email"}],"next":"20"}`
+	response := `{"activities":[{"id":"01AK4N8V8G8KVA4HN8Y50CCZ59","customer_id":null,"customer_identifiers":{"id":"42","email":"person@example.com","cio_id":"03000001"},"type":"event","timestamp":1609957805,"data":{"plan":"pro"},"name":"upgraded","deleted_customer_id":"42","original_profile_id":"03000009"},{"id":"01AK4N8V8G8KVA4HN8Y50CCZ60","customer_id":"42","type":"sent_email","timestamp":1609957800,"data":{"delivery_id":"dgOq6QWq6QUDAAF2"},"delivery_id":"dgOq6QWq6QUDAAF2","delivery_type":"email"}],"next":"20"}`
 	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/customers/03000001/activities", url.Values{
 			"id_type": {"cio_id"},
@@ -175,16 +180,18 @@ func TestGetCustomerActivities(t *testing.T) {
 			"limit":   {"2"},
 			"type":    {"event"},
 			"name":    {"upgraded"},
+			"deleted": {"true"},
 		})
 	})
 	defer srv.Close()
 
 	page, err := api.GetCustomerActivities(context.Background(), "03000001", customerio.CustomerActivitiesOptions{
-		IDType: customerio.IdentifierTypeCioID,
-		Start:  "10",
-		Limit:  2,
-		Type:   "event",
-		Name:   "upgraded",
+		IDType:  customerio.IdentifierTypeCioID,
+		Start:   "10",
+		Limit:   2,
+		Type:    "event",
+		Name:    "upgraded",
+		Deleted: true,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -196,14 +203,14 @@ func TestGetCustomerActivities(t *testing.T) {
 	if a.ID != "01AK4N8V8G8KVA4HN8Y50CCZ59" || a.Type != "event" || a.Name != "upgraded" || a.Timestamp != 1609957805 {
 		t.Errorf("unexpected activity: %#v", a)
 	}
-	if a.CustomerID == nil || *a.CustomerID != "42" || a.CustomerIdentifiers == nil || a.CustomerIdentifiers.CioID != "03000001" {
+	if a.CustomerID != nil || a.DeletedCustomerID != "42" || a.OriginalProfileID != "03000009" || a.CustomerIdentifiers == nil || a.CustomerIdentifiers.CioID != "03000001" {
 		t.Errorf("unexpected activity person: %#v", a)
 	}
 	if !reflect.DeepEqual(a.Data, map[string]any{"plan": "pro"}) {
 		t.Errorf("unexpected data: %#v", a.Data)
 	}
 	d := page.Activities[1]
-	if d.DeliveryID != "dgOq6QWq6QUDAAF2" || d.DeliveryType != "email" || d.CustomerIdentifiers != nil {
+	if d.DeliveryID != "dgOq6QWq6QUDAAF2" || d.DeliveryType != "email" || d.CustomerIdentifiers != nil || d.DeletedCustomerID != "" || d.OriginalProfileID != "" {
 		t.Errorf("unexpected delivery activity: %#v", d)
 	}
 }
@@ -271,7 +278,7 @@ func TestGetCustomerMessagesDefaults(t *testing.T) {
 }
 
 func TestGetCustomerRelationships(t *testing.T) {
-	response := `{"cio_relationships":[{"object_type_id":"1","identifiers":{"object_id":"acme","cio_object_id":"a1b2c3"},"attributes":{"role":"admin"},"timestamps":{"role":1609957805}}],"next":"MTox"}`
+	response := `{"cio_relationships":[{"object_type_id":"1","object_type_disabled":true,"identifiers":{"object_id":"acme","cio_object_id":"a1b2c3"},"attributes":{"role":"admin"},"timestamps":{"role":1609957805}}],"next":"MTox"}`
 	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/customers/person@example.com/relationships", url.Values{
 			"id_type": {"email"},
@@ -291,10 +298,11 @@ func TestGetCustomerRelationships(t *testing.T) {
 	}
 	want := customerio.CustomerRelationshipPage{
 		Relationships: []customerio.CustomerRelationship{{
-			ObjectTypeID: 1,
-			Identifiers:  customerio.ObjectIdentifiers{ObjectID: "acme", CioObjectID: "a1b2c3"},
-			Attributes:   map[string]string{"role": "admin"},
-			Timestamps:   map[string]int64{"role": 1609957805},
+			ObjectTypeID:       1,
+			ObjectTypeDisabled: true,
+			Identifiers:        customerio.ObjectIdentifiers{ObjectID: "acme", CioObjectID: "a1b2c3"},
+			Attributes:         map[string]string{"role": "admin"},
+			Timestamps:         map[string]int64{"role": 1609957805},
 		}},
 		Next: "MTox",
 	}
@@ -335,7 +343,7 @@ func TestGetCustomerSegments(t *testing.T) {
 }
 
 func TestGetCustomerSubscriptionPreferences(t *testing.T) {
-	response := `{"customer":{"id":"42","identifiers":{"id":"42","email":"person@example.com","cio_id":"03000001"},"topics":[{"id":1,"subscribed":true,"name":"Offres","description":"Nos offres"},{"id":2,"subscribed":false,"name":"Nouvelles","description":""}],"unsubscribed":false,"header":{"title":"Vos préférences","subtitle":"Choisissez vos sujets"}}}`
+	response := `{"customer":{"id":"42","identifiers":{"id":"42","email":"person@example.com","cio_id":"03000001"},"topics":[{"id":1,"subscribed":true,"name":"Offres","description":"Nos offres"},{"id":2,"subscribed":false,"name":"Nouvelles","description":""}],"channels":[{"channel":"email","subscribed":true,"name":"E-mail","description":"Nos e-mails"},{"channel":"push","subscribed":false,"name":"Push","description":""}],"unsubscribed":false,"header":{"title":"Vos préférences","subtitle":"Choisissez vos sujets"}}}`
 	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/customers/42/subscription_preferences", url.Values{
 			"id_type":  {"id"},
@@ -361,6 +369,13 @@ func TestGetCustomerSubscriptionPreferences(t *testing.T) {
 	if !reflect.DeepEqual(prefs.Topics, wantTopics) {
 		t.Errorf("unexpected topics: %#v", prefs.Topics)
 	}
+	wantChannels := []customerio.SubscriptionChannelPreference{
+		{Channel: "email", Subscribed: true, Name: "E-mail", Description: "Nos e-mails"},
+		{Channel: "push", Subscribed: false, Name: "Push"},
+	}
+	if !reflect.DeepEqual(prefs.Channels, wantChannels) {
+		t.Errorf("unexpected channels: %#v", prefs.Channels)
+	}
 	if prefs.Header != (customerio.SubscriptionPreferencesHeader{Title: "Vos préférences", Subtitle: "Choisissez vos sujets"}) {
 		t.Errorf("unexpected header: %#v", prefs.Header)
 	}
@@ -382,7 +397,7 @@ func TestGetCustomerSubscriptionPreferencesDefaults(t *testing.T) {
 }
 
 func TestGetCustomerOptouts(t *testing.T) {
-	response := `{"optouts":[{"from":"+15551234567","channel":"sms"},{"from":"+15559876543","channel":"whatsapp"}]}`
+	response := `{"optouts":[{"from":"+15551234567","channel":"sms","name":"Acme Alerts"},{"from":"+15559876543","channel":"whatsapp"}]}`
 	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/customers/42/optouts", nil)
 	})
@@ -393,7 +408,7 @@ func TestGetCustomerOptouts(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []customerio.CustomerOptout{
-		{From: "+15551234567", Channel: "sms"},
+		{From: "+15551234567", Channel: "sms", Name: "Acme Alerts"},
 		{From: "+15559876543", Channel: "whatsapp"},
 	}
 	if !reflect.DeepEqual(optouts, want) {
