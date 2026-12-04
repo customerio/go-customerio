@@ -299,6 +299,21 @@ func TestGetBroadcastTriggers(t *testing.T) {
 	}
 }
 
+func TestGetBroadcastTriggersStartOneSendsNoRequest(t *testing.T) {
+	// The API reads start=1 as start=0, the newest page, so sending it would
+	// return the first page again and a paging loop would never end.
+	api, srv := broadcastReadServerNeverCalled(t)
+	defer srv.Close()
+
+	triggers, err := api.GetBroadcastTriggers(context.Background(), 2, customerio.BroadcastTriggersOptions{Start: 1, Limit: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if triggers == nil || len(triggers) != 0 {
+		t.Errorf("want an empty, non-nil slice, got %#v", triggers)
+	}
+}
+
 func TestGetBroadcastTriggersDefaults(t *testing.T) {
 	api, srv := broadcastReadServer(t, http.StatusOK, `{"triggers":[]}`, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/broadcasts/2/triggers", nil)

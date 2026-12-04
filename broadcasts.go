@@ -199,6 +199,11 @@ type BroadcastTriggersOptions struct {
 	// Start returns only triggers older than the trigger with this ID. Pass
 	// the ID of the last trigger on the previous page to read the next one;
 	// zero starts at the newest trigger. The API returns no cursor of its own.
+	//
+	// No trigger is older than ID 1, so Start 1 returns an empty slice without
+	// sending a request. (The API reads start 1 as "from the newest trigger",
+	// which would hand back the first page again and loop forever.) Stop
+	// paging when a page comes back empty.
 	Start int
 	// Limit is the most triggers to return on a page. The API defaults to 10
 	// and allows at most 100.
@@ -297,10 +302,15 @@ func (c *APIClient) GetBroadcastActionLanguage(ctx context.Context, broadcastID,
 
 // GetBroadcastTriggers lists the times a broadcast was triggered, newest
 // first, by sending a GET to /v1/broadcasts/{id}/triggers. To read the next
-// page, pass the ID of the last trigger returned as opts.Start.
+// page, pass the ID of the last trigger returned as opts.Start; an empty page
+// means there are no more. When opts.Start is 1 it returns an empty slice
+// without sending a request, since no trigger is older than ID 1.
 func (c *APIClient) GetBroadcastTriggers(ctx context.Context, broadcastID int, opts BroadcastTriggersOptions) ([]BroadcastTrigger, error) {
 	if broadcastID <= 0 {
 		return nil, ParamError{Param: "broadcastID"}
+	}
+	if opts.Start == 1 {
+		return []BroadcastTrigger{}, nil
 	}
 
 	var resp struct {
