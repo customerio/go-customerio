@@ -32,6 +32,10 @@ type SendEmailRequest struct {
 	DisableCSSPreprocessing *bool             `json:"disable_css_preprocessing,omitempty"`
 	SendAt                  *int64            `json:"send_at,omitempty"`
 	Language                *string           `json:"language,omitempty"`
+
+	// AutoCreate, when true and TransactionalMessageID is a trigger name that
+	// matches no message, creates an empty message with that trigger name.
+	AutoCreate *bool `json:"auto_create,omitempty"`
 }
 
 var ErrAttachmentExists = errors.New("attachment with this name already exists")
