@@ -7,9 +7,12 @@ import (
 )
 
 // CustomerIdentifiers holds a person's identifiers. ID and Email are nil
-// when the person doesn't have them.
+// when the person doesn't have them, except in GetCustomersByEmail results:
+// there the API returns id as a plain string, so a person without an ID has
+// an ID that points to an empty string, not nil.
 type CustomerIdentifiers struct {
-	// ID is the person's ID.
+	// ID is the person's ID. It is nil when the person has no ID, except in
+	// GetCustomersByEmail results, where it points to an empty string.
 	ID *string `json:"id"`
 	// Email is the person's email address.
 	Email *string `json:"email"`
@@ -79,6 +82,15 @@ type CustomerActivity struct {
 	// activity.
 	DeliveryID   string `json:"delivery_id,omitempty"`
 	DeliveryType string `json:"delivery_type,omitempty"`
+	// DeletedCustomerID is the ID the person had before they were deleted,
+	// for an activity of a deleted person; CustomerID is nil then. The API
+	// returns these activities only when CustomerActivitiesOptions.Deleted is
+	// set. Empty otherwise.
+	DeletedCustomerID string `json:"deleted_customer_id,omitempty"`
+	// OriginalProfileID is the cio_id of the profile the activity happened
+	// on, when that profile was later merged into this person. Empty
+	// otherwise.
+	OriginalProfileID string `json:"original_profile_id,omitempty"`
 }
 
 // CustomerActivityPage is one page of a person's activities.
@@ -107,6 +119,9 @@ type CustomerActivitiesOptions struct {
 	// The API needs Type to be "event", "attribute_change",
 	// "profile_create", "profile_delete" or "consent" with it.
 	Name string
+	// Deleted also returns the activities of deleted people when true. It is
+	// sent only when true.
+	Deleted bool
 }
 
 func (o CustomerActivitiesOptions) values() url.Values {
@@ -118,6 +133,9 @@ func (o CustomerActivitiesOptions) values() url.Values {
 	}
 	if o.Name != "" {
 		q.Set("name", o.Name)
+	}
+	if o.Deleted {
+		q.Set("deleted", "true")
 	}
 	return q
 }
@@ -166,6 +184,9 @@ type CustomerRelationship struct {
 	// ObjectTypeID identifies the object's type. The API sends it as a
 	// string; ObjectTypeID holds it as a number.
 	ObjectTypeID int `json:"object_type_id,string"`
+	// ObjectTypeDisabled is true when the object's type is disabled in the
+	// workspace.
+	ObjectTypeDisabled bool `json:"object_type_disabled,omitempty"`
 	// Identifiers holds the object's object_id and cio_object_id.
 	Identifiers ObjectIdentifiers `json:"identifiers"`
 	// Attributes holds the attributes of the relationship. The API returns
@@ -224,6 +245,9 @@ type CustomerSubscriptionPreferences struct {
 	// Topics lists every subscription topic and whether the person is
 	// subscribed to it.
 	Topics []SubscriptionTopicPreference `json:"topics"`
+	// Channels lists the channels on the subscription center and whether
+	// the person is subscribed to each.
+	Channels []SubscriptionChannelPreference `json:"channels"`
 	// Unsubscribed is true when the person is unsubscribed from all
 	// messages, whatever their topic preferences.
 	Unsubscribed bool `json:"unsubscribed"`
@@ -241,6 +265,19 @@ type SubscriptionTopicPreference struct {
 	// Name is the topic's name.
 	Name string `json:"name"`
 	// Description is the topic's description, if any.
+	Description string `json:"description"`
+}
+
+// SubscriptionChannelPreference is one channel on a subscription center and
+// whether a person is subscribed to it.
+type SubscriptionChannelPreference struct {
+	// Channel is the kind of channel, such as "email", "push" or "web_push".
+	Channel string `json:"channel"`
+	// Subscribed is true when the person is subscribed to the channel.
+	Subscribed bool `json:"subscribed"`
+	// Name is the channel's name.
+	Name string `json:"name"`
+	// Description is the channel's description, if any.
 	Description string `json:"description"`
 }
 
@@ -282,6 +319,9 @@ type CustomerOptout struct {
 	From string `json:"from"`
 	// Channel is "sms" or "whatsapp".
 	Channel string `json:"channel"`
+	// Name is the SMS sender's name, if the sender has one. Empty for
+	// WhatsApp.
+	Name string `json:"name,omitempty"`
 }
 
 // CustomerOptoutUpdate opts a person out of, or back in to, one sender on one
