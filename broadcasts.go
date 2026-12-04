@@ -335,14 +335,19 @@ func (c *APIClient) doBroadcastRequest(ctx context.Context, requestPath string, 
 
 // sendBroadcastRequest sends a broadcast call with the given verb and JSON
 // payload (nil for none) and decodes a 200 answer into out. Any other status
-// is a *CustomerIOError.
+// is a *CustomerIOError. A nil out is for calls that answer without a body,
+// such as a 204: any 2xx succeeds and the body is not read.
 func (c *APIClient) sendBroadcastRequest(ctx context.Context, verb, requestPath string, payload, out any) error {
 	body, statusCode, err := c.doRequest(ctx, verb, requestPath, payload)
 	if err != nil {
 		return err
 	}
 
-	if statusCode != http.StatusOK {
+	ok := statusCode == http.StatusOK
+	if out == nil {
+		ok = statusCode >= 200 && statusCode < 300
+	}
+	if !ok {
 		return &CustomerIOError{
 			status: statusCode,
 			url:    c.URL + requestPath,
@@ -350,6 +355,9 @@ func (c *APIClient) sendBroadcastRequest(ctx context.Context, verb, requestPath 
 		}
 	}
 
+	if out == nil {
+		return nil
+	}
 	return json.Unmarshal(body, out)
 }
 

@@ -284,6 +284,20 @@ type CustomerOptout struct {
 	Channel string `json:"channel"`
 }
 
+// CustomerOptoutUpdate opts a person out of, or back in to, one sender on one
+// channel. It is an entry for UpdateCustomerOptouts.
+type CustomerOptoutUpdate struct {
+	// From is the sender: for SMS a phone number, an alphanumeric sender ID
+	// or a messaging-service SID; for WhatsApp a phone number. Required.
+	From string `json:"from"`
+	// Optout is true to opt the person out of the sender and false to opt
+	// them back in.
+	Optout bool `json:"optout"`
+	// Channel is "sms" or "whatsapp". Left empty, it is not sent and the API
+	// uses "sms".
+	Channel string `json:"channel,omitempty"`
+}
+
 // CustomerSearchPage is one page of people matching a SearchCustomers
 // filter.
 type CustomerSearchPage struct {
@@ -438,6 +452,24 @@ func (c *APIClient) GetCustomerOptouts(ctx context.Context, customerID string) (
 		return nil, err
 	}
 	return resp.Optouts, nil
+}
+
+// UpdateCustomerOptouts opts a person out of, or back in to, the given
+// senders by sending a PUT to /v1/customers/{id}/optouts. customerID is the
+// person's id or cio_id. Each entry sets one sender on one channel; senders
+// not listed are left as they are. The API answers with no body and applies
+// the change in the background, so GetCustomerOptouts may not show it right
+// away. It answers a blank From or an unknown Channel with a 400.
+func (c *APIClient) UpdateCustomerOptouts(ctx context.Context, customerID string, optouts []CustomerOptoutUpdate) error {
+	if customerID == "" {
+		return ParamError{Param: "customerID"}
+	}
+	if len(optouts) == 0 {
+		return ParamError{Param: "optouts"}
+	}
+
+	payload := map[string]any{"optouts": optouts}
+	return c.sendBroadcastRequest(ctx, "PUT", formatPath("/v1/customers/%s/optouts", customerID), payload, nil)
 }
 
 // SearchCustomers finds the people matching a filter, one page at a time, by
