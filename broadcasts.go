@@ -338,27 +338,35 @@ func (c *APIClient) doBroadcastRequest(ctx context.Context, requestPath string, 
 // is a *CustomerIOError. A nil out is for calls that answer without a body,
 // such as a 204: any 2xx succeeds and the body is not read.
 func (c *APIClient) sendBroadcastRequest(ctx context.Context, verb, requestPath string, payload, out any) error {
+	body, err := c.broadcastResponseBody(ctx, verb, requestPath, payload, out == nil)
+	if err != nil || out == nil {
+		return err
+	}
+	return json.Unmarshal(body, out)
+}
+
+// broadcastResponseBody sends a broadcast call with the given verb and JSON
+// payload (nil for none) and returns the body of a 200 answer, or of any 2xx
+// answer when any2xx is set. Any other status is a *CustomerIOError. It is for
+// calls whose body isn't a single JSON document.
+func (c *APIClient) broadcastResponseBody(ctx context.Context, verb, requestPath string, payload any, any2xx bool) ([]byte, error) {
 	body, statusCode, err := c.doRequest(ctx, verb, requestPath, payload)
 	if err != nil {
-		return err
+		return nil, err
 	}
 
 	ok := statusCode == http.StatusOK
-	if out == nil {
+	if any2xx {
 		ok = statusCode >= 200 && statusCode < 300
 	}
 	if !ok {
-		return &CustomerIOError{
+		return nil, &CustomerIOError{
 			status: statusCode,
 			url:    c.URL + requestPath,
 			body:   body,
 		}
 	}
-
-	if out == nil {
-		return nil
-	}
-	return json.Unmarshal(body, out)
+	return body, nil
 }
 
 // withQuery appends the encoded query, if any, to a request path.

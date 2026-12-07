@@ -1147,6 +1147,51 @@ if err := client.DeleteNewsletter(context.Background(), newsletter.ID); err != n
 
 `ScheduledAt` is always sent, so the zero value deschedules; any other value needs a `Timezone`. `SendNewsletter` takes an optional `SendNewsletterRequest` (a send window and a rate limit) or nil, and answers 400 when the one-time send was already sent.
 
+## Reading collections
+
+The `APIClient` reads collections through the App API. `ListCollections` lists them and `GetCollection` reads one, without its rows. `GetCollectionContent` reads the rows: all of them with the zero `CollectionContentOptions`, the rows with the given `Keys` (the collection needs a key field), or a page with `Limit` and `Cursor`. Each row is a `map[string]any`.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+collections, err := client.ListCollections(context.Background())
+if err != nil {
+  // handle error
+}
+for _, collection := range collections {
+  fmt.Println(collection.ID, collection.Name, collection.Rows)
+}
+
+// Two rows by key, in that order.
+rows, err := client.GetCollectionContent(context.Background(), 12, customerio.CollectionContentOptions{
+  Keys: []string{"A-100", "A-101"},
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(rows.Rows)
+
+// Every row, 1000 at a time.
+opts := customerio.CollectionContentOptions{Limit: 1000}
+for {
+  page, err := client.GetCollectionContent(context.Background(), 12, opts)
+  if err != nil {
+    // handle error
+  }
+  for _, row := range page.Rows {
+    fmt.Println(row["sku"])
+  }
+  if page.NextCursor == "" {
+    break
+  }
+  opts.Cursor = page.NextCursor
+}
+```
+
+With the zero options the API returns the whole collection as JSON Lines, one row per line; `GetCollectionContent` decodes every line into `Rows`, and an empty collection gives no rows. A collection too large to read whole answers 400, so page through it instead.
+
+`GetCollectionWrite` reads the status of a write you submitted, by the ID the write returned. `GetCollectionSync` reads a collection's sync from a collection source and `GetCollectionSyncRejects` pages through the rows it couldn't load; both answer 404 when the collection has no sync. `ListCollectionSources` lists the cloud storage buckets connected as sources and `GetCollectionSource` reads one; the API never returns a source's credentials.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
