@@ -772,6 +772,55 @@ if err := client.DeleteSegment(context.Background(), segment.ID); err != nil {
 
 Data-driven and snapshot segments can't be created or deleted this way. A manual segment used in another segment, an automation, an unsent one-time send or a SQL import can't be deleted either: the API answers with a 422, returned as a `*customerio.CustomerIOError`.
 
+## Exporting data
+
+The `APIClient` exports people and message deliveries through the App API. An export runs in the background: start it, follow it with `GetExport` until its `Status` is `"done"`, then ask `DownloadExport` for a link to the file:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+// Everyone in segment 4, with their plan as an extra column.
+export, err := client.CreateCustomersExport(context.Background(), &customerio.CreateCustomersExportRequest{
+  Filters:    map[string]any{"segment": map[string]any{"id": 4}},
+  Attributes: []string{"plan"},
+})
+if err != nil {
+  // handle error
+}
+
+for export.Status == "pending" {
+  time.Sleep(10 * time.Second)
+  export, err = client.GetExport(context.Background(), export.ID)
+  if err != nil {
+    // handle error
+  }
+}
+if export.Status == "failed" {
+  // the export won't be downloadable
+}
+
+download, err := client.DownloadExport(context.Background(), export.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(download.URL) // a signed link, valid for 15 minutes
+```
+
+`Filters` takes the same filter object as `SearchCustomers`. `ListExports` lists the workspace's recent exports.
+
+`CreateDeliveriesExport` exports message deliveries. Every field is optional; with no ID it exports every delivery in the time range, and without `Start` and `End` the range is the last 6 months:
+
+```go
+export, err := client.CreateDeliveriesExport(context.Background(), &customerio.CreateDeliveriesExportRequest{
+  CampaignID: 46,
+  Metric:     "opened",
+  Start:      1767225600,
+  End:        1769904000,
+})
+```
+
+Set at most one of `ActionID`, `CampaignID`, `TemplateID`, `NewsletterID` and `TransactionalMessageID`; when several are set, only the first in that order counts. `Drafts: true` exports drafts (messages not sent yet) instead of sent messages, not both. A range longer than 1 year is refused with a 400.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
