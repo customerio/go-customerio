@@ -1378,6 +1378,46 @@ for _, rel := range rels.Relationships {
 
 `FindObjects` only reads. Each `object_attribute` condition in its filter needs a `type_id` that matches the object type. Pass `customerio.ObjectIDTypeCioObjectID` to `GetObjectAttributes`, or as `IDType` in `ObjectRelationshipsOptions`, to look an object up by its `cio_object_id` instead of its `object_id`. An object can appear on more than one page of results.
 
+## Sending data to the Pipelines API
+
+`PipelinesClient` sends identify, track, page, screen, group and alias calls to the [Pipelines API](https://docs.customer.io/integrations/api/cdp/) (`cdp.customer.io`), one request per call. Create it with a secret key (`sk_…`) from the Customer.io API integration, sent as a Bearer token; the region comes from the key. A secret key made without a source is refused until you attach a source to it. A legacy Data Pipelines source write key works too, with HTTP Basic auth, and defaults to `customerio.RegionUS` unless you pass `WithRegion`.
+
+```go
+cdp, err := customerio.NewPipelinesClient(os.Getenv("CUSTOMERIO_KEY"), customerio.WithPipelinesStrictMode())
+if err != nil {
+  log.Fatal(err)
+}
+
+ctx := context.Background()
+
+if err := cdp.Identify(ctx, &customerio.IdentifyPayload{
+  UserID: "1",
+  Traits: map[string]any{"email": "customer@example.com", "plan": "pro"},
+}); err != nil {
+  // handle error
+}
+
+if err := cdp.Track(ctx, &customerio.TrackPayload{
+  UserID:     "1",
+  Event:      "Order Completed",
+  Properties: map[string]any{"price": 23.45},
+}); err != nil {
+  // handle error
+}
+
+// Several calls in one request.
+if err := cdp.Batch(ctx,
+  &customerio.GroupPayload{UserID: "1", GroupID: "acme-co", Traits: map[string]any{"plan": "enterprise"}},
+  &customerio.AliasPayload{UserID: "1", PreviousID: "anon-abc-123"},
+); err != nil {
+  // handle error
+}
+```
+
+`Page` and `Screen` record page and screen views. Every call needs a `UserID` or an `AnonymousID` (`Alias` needs `UserID` and `PreviousID`), `Track` needs an `Event` and `Group` a `GroupID`; a missing one returns a `ParamError` without sending anything. Each call, and each item in a batch, gets a random `MessageID`, the current `Timestamp` and `Context.Library` when you leave them unset; set them in the embedded `PipelinesCommon` to override them, for example to backfill with a past `Timestamp`.
+
+`NewPipelinesClient` takes `WithRegion`, `WithHTTPClient`, `WithUserAgent` and `WithURL` (the host, without `/v1`; it must start with `https://` with an API key), plus two options of its own: `WithPipelinesStrictMode` sends `X-Strict-Mode: 1`, so the API answers a bad call with an error status instead of accepting and dropping it, and `WithPipelinesDefaultContext` sets `Context` fields merged under every call's, the call's own fields winning. A non-2xx answer comes back as a `*customerio.CustomerIOError`.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
