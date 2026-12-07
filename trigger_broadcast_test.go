@@ -356,3 +356,192 @@ func TestTriggerBroadcastCompanionOptionsIsolation(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// triggerBroadcastBody triggers broadcast 1 against a fake server and returns
+// the request body it sent.
+func triggerBroadcastBody(t *testing.T, data map[string]any, recipients customerio.BroadcastRecipients, opts customerio.BroadcastOptions) string {
+	t.Helper()
+	var got []byte
+	api, srv := broadcastServer(t, func(method, path string, body []byte) {
+		if method != "POST" || path != "/v1/campaigns/1/triggers" {
+			t.Errorf("unexpected request %s %s", method, path)
+		}
+		got = body
+	})
+	defer srv.Close()
+
+	if _, err := api.TriggerBroadcast(context.Background(), 1, data, recipients, opts); err != nil {
+		t.Fatal(err)
+	}
+	return string(got)
+}
+
+// TestTriggerBroadcastExistingShapesUnchanged pins the bytes sent for the
+// recipient and option shapes that worked before Phones, Filter and the
+// schedule options existed. The same cases pass against the previous code.
+func TestTriggerBroadcastExistingShapesUnchanged(t *testing.T) {
+	allFlags := customerio.BroadcastOptions{
+		IDIgnoreMissing:    boolPtr(true),
+		EmailIgnoreMissing: boolPtr(false),
+		EmailAddDuplicates: boolPtr(true),
+	}
+	cases := []struct {
+		name       string
+		data       map[string]any
+		recipients customerio.BroadcastRecipients
+		opts       customerio.BroadcastOptions
+		want       string
+	}{
+		{"none", nil, customerio.BroadcastRecipients{}, customerio.BroadcastOptions{}, `{"data":null,"recipients":{}}`},
+		{"none with flags", map[string]any{"a": 1}, customerio.BroadcastRecipients{}, allFlags, `{"data":{"a":1},"recipients":{}}`},
+		{"segment", map[string]any{"a": 1}, customerio.BroadcastRecipients{Segment: map[string]any{"id": 7}}, customerio.BroadcastOptions{}, `{"data":{"a":1},"recipients":{"segment":{"id":7}}}`},
+		{"segment with flags", nil, customerio.BroadcastRecipients{Segment: map[string]any{"id": 7}}, allFlags, `{"data":null,"recipients":{"segment":{"id":7}}}`},
+		{"ids", nil, customerio.BroadcastRecipients{Ids: []string{"u1", "u2"}}, customerio.BroadcastOptions{}, `{"data":null,"ids":["u1","u2"]}`},
+		{"ids with flags", nil, customerio.BroadcastRecipients{Ids: []string{"u1"}}, allFlags, `{"data":null,"ids":["u1"],"id_ignore_missing":true}`},
+		{"ids beat segment", nil, customerio.BroadcastRecipients{Ids: []string{"u1"}, Segment: map[string]any{"id": 7}}, customerio.BroadcastOptions{}, `{"data":null,"ids":["u1"]}`},
+		{"emails", nil, customerio.BroadcastRecipients{Emails: []string{"a@example.com"}}, customerio.BroadcastOptions{}, `{"data":null,"emails":["a@example.com"]}`},
+		{"emails with flags", nil, customerio.BroadcastRecipients{Emails: []string{"a@example.com"}}, allFlags, `{"data":null,"emails":["a@example.com"],"email_ignore_missing":false,"email_add_duplicates":true}`},
+		{"per_user_data", nil, customerio.BroadcastRecipients{PerUserData: []map[string]any{{"id": "u1", "data": map[string]any{"x": "y"}}}}, customerio.BroadcastOptions{}, `{"data":null,"per_user_data":[{"data":{"x":"y"},"id":"u1"}]}`},
+		{"per_user_data with flags", nil, customerio.BroadcastRecipients{PerUserData: []map[string]any{{"email": "a@example.com"}}}, allFlags, `{"data":null,"per_user_data":[{"email":"a@example.com"}],"id_ignore_missing":true,"email_ignore_missing":false,"email_add_duplicates":true}`},
+		{"data_file_url", nil, customerio.BroadcastRecipients{DataFileURL: "https://example.com/people.json"}, customerio.BroadcastOptions{}, `{"data":null,"data_file_url":"https://example.com/people.json"}`},
+		{"data_file_url with flags", nil, customerio.BroadcastRecipients{DataFileURL: "https://example.com/people.json"}, allFlags, `{"data":null,"data_file_url":"https://example.com/people.json","id_ignore_missing":true,"email_ignore_missing":false,"email_add_duplicates":true}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := triggerBroadcastBody(t, c.data, c.recipients, c.opts); got != c.want {
+				t.Errorf("body changed:\nwant %s\ngot  %s", c.want, got)
+			}
+		})
+	}
+}
+
+func TestTriggerBroadcastPhones(t *testing.T) {
+	phones := []string{"+12065550101", "+14155550102"}
+	cases := []struct {
+		name string
+		opts customerio.BroadcastOptions
+		want string
+	}{
+		{"no flags", customerio.BroadcastOptions{}, `{"data":null,"phones":["+12065550101","+14155550102"]}`},
+		{"phone_ignore_missing", customerio.BroadcastOptions{PhoneIgnoreMissing: boolPtr(true)}, `{"data":null,"phones":["+12065550101","+14155550102"],"phone_ignore_missing":true}`},
+		{"phone_add_duplicates", customerio.BroadcastOptions{PhoneAddDuplicates: boolPtr(false)}, `{"data":null,"phones":["+12065550101","+14155550102"],"phone_add_duplicates":false}`},
+		{
+			"both phone flags, id and email flags dropped",
+			customerio.BroadcastOptions{
+				IDIgnoreMissing:    boolPtr(true),
+				EmailIgnoreMissing: boolPtr(true),
+				EmailAddDuplicates: boolPtr(true),
+				PhoneIgnoreMissing: boolPtr(true),
+				PhoneAddDuplicates: boolPtr(true),
+			},
+			`{"data":null,"phones":["+12065550101","+14155550102"],"phone_ignore_missing":true,"phone_add_duplicates":true}`,
+		},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			got := triggerBroadcastBody(t, nil, customerio.BroadcastRecipients{Phones: phones}, c.opts)
+			if got != c.want {
+				t.Errorf("want %s\ngot  %s", c.want, got)
+			}
+		})
+	}
+}
+
+func TestTriggerBroadcastPhonesPrecedence(t *testing.T) {
+	phoneFlags := customerio.BroadcastOptions{PhoneIgnoreMissing: boolPtr(true), PhoneAddDuplicates: boolPtr(true)}
+	cases := []struct {
+		name       string
+		recipients customerio.BroadcastRecipients
+		want       string
+	}{
+		// Phones goes at the top level, never inside the segment filter.
+		{"phones beat segment", customerio.BroadcastRecipients{Phones: []string{"+12065550101"}, Segment: map[string]any{"id": 7}}, `{"data":null,"phones":["+12065550101"],"phone_ignore_missing":true,"phone_add_duplicates":true}`},
+		// The other direct fields win over Phones, and ids and emails don't carry the phone flags.
+		{"ids beat phones", customerio.BroadcastRecipients{Ids: []string{"u1"}, Phones: []string{"+12065550101"}}, `{"data":null,"ids":["u1"]}`},
+		{"emails beat phones", customerio.BroadcastRecipients{Emails: []string{"a@example.com"}, Phones: []string{"+12065550101"}}, `{"data":null,"emails":["a@example.com"]}`},
+		{"per_user_data beats phones", customerio.BroadcastRecipients{PerUserData: []map[string]any{{"phone": "+12065550101"}}, Phones: []string{"+14155550102"}}, `{"data":null,"per_user_data":[{"phone":"+12065550101"}],"phone_ignore_missing":true,"phone_add_duplicates":true}`},
+		{"data_file_url beats phones", customerio.BroadcastRecipients{DataFileURL: "https://example.com/people.json", Phones: []string{"+14155550102"}}, `{"data":null,"data_file_url":"https://example.com/people.json","phone_ignore_missing":true,"phone_add_duplicates":true}`},
+		// Without a direct field the phone flags are dropped, as the other flags are.
+		{"segment drops phone flags", customerio.BroadcastRecipients{Segment: map[string]any{"id": 7}}, `{"data":null,"recipients":{"segment":{"id":7}}}`},
+		{"empty phones", customerio.BroadcastRecipients{Phones: []string{}}, `{"data":null,"recipients":{}}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := triggerBroadcastBody(t, nil, c.recipients, phoneFlags); got != c.want {
+				t.Errorf("want %s\ngot  %s", c.want, got)
+			}
+		})
+	}
+}
+
+func TestTriggerBroadcastScheduleAndFilter(t *testing.T) {
+	filter := map[string]any{"and": []any{
+		map[string]any{"segment": map[string]any{"id": 7}},
+		map[string]any{"device_attribute": map[string]any{"field": "id", "operator": "exists"}},
+	}}
+	opts := customerio.BroadcastOptions{
+		ScheduledAt:  1796128200,
+		ExpiresAfter: 3600,
+		RateLimit:    &customerio.BroadcastRateLimit{Rate: 1000, Period: "hour"},
+	}
+	const extra = `"scheduled_at":1796128200,"expires_after":3600,"rate_limit":{"rate":1000,"period":"hour"},"filter":{"and":[{"segment":{"id":7}},{"device_attribute":{"field":"id","operator":"exists"}}]}}`
+	cases := []struct {
+		name       string
+		recipients customerio.BroadcastRecipients
+		want       string
+	}{
+		// The filter goes at the top level, next to the segment filter, not inside it.
+		{"segment", customerio.BroadcastRecipients{Segment: map[string]any{"id": 3}}, `{"data":null,"recipients":{"segment":{"id":3}},` + extra},
+		{"ids", customerio.BroadcastRecipients{Ids: []string{"u1"}}, `{"data":null,"ids":["u1"],` + extra},
+		{"emails", customerio.BroadcastRecipients{Emails: []string{"a@example.com"}}, `{"data":null,"emails":["a@example.com"],` + extra},
+		{"phones", customerio.BroadcastRecipients{Phones: []string{"+12065550101"}}, `{"data":null,"phones":["+12065550101"],` + extra},
+		{"per_user_data", customerio.BroadcastRecipients{PerUserData: []map[string]any{{"id": "u1"}}}, `{"data":null,"per_user_data":[{"id":"u1"}],` + extra},
+		{"data_file_url", customerio.BroadcastRecipients{DataFileURL: "https://example.com/people.json"}, `{"data":null,"data_file_url":"https://example.com/people.json",` + extra},
+		{"none", customerio.BroadcastRecipients{}, `{"data":null,"recipients":{},` + extra},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			r := c.recipients
+			r.Filter = filter
+			if got := triggerBroadcastBody(t, nil, r, opts); got != c.want {
+				t.Errorf("want %s\ngot  %s", c.want, got)
+			}
+		})
+	}
+}
+
+func TestTriggerBroadcastScheduleOptionsEachAlone(t *testing.T) {
+	no := false
+	ids := customerio.BroadcastRecipients{Ids: []string{"u1"}}
+	cases := []struct {
+		name       string
+		recipients customerio.BroadcastRecipients
+		opts       customerio.BroadcastOptions
+		want       string
+	}{
+		{"scheduled_at", ids, customerio.BroadcastOptions{ScheduledAt: 1796128200}, `{"data":null,"ids":["u1"],"scheduled_at":1796128200}`},
+		{"expires_after", ids, customerio.BroadcastOptions{ExpiresAfter: 600}, `{"data":null,"ids":["u1"],"expires_after":600}`},
+		{"rate_limit with spread", ids, customerio.BroadcastOptions{RateLimit: &customerio.BroadcastRateLimit{Rate: 5, Period: "minute", Spread: &no}}, `{"data":null,"ids":["u1"],"rate_limit":{"rate":5,"period":"minute","spread":false}}`},
+		{"filter", customerio.BroadcastRecipients{Ids: []string{"u1"}, Filter: map[string]any{"segment": map[string]any{"id": 7}}}, customerio.BroadcastOptions{}, `{"data":null,"ids":["u1"],"filter":{"segment":{"id":7}}}`},
+		{"zero values are not sent", ids, customerio.BroadcastOptions{ScheduledAt: 0, ExpiresAfter: 0, RateLimit: nil}, `{"data":null,"ids":["u1"]}`},
+		{"empty filter is not sent", customerio.BroadcastRecipients{Ids: []string{"u1"}, Filter: map[string]any{}}, customerio.BroadcastOptions{}, `{"data":null,"ids":["u1"]}`},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := triggerBroadcastBody(t, nil, c.recipients, c.opts); got != c.want {
+				t.Errorf("want %s\ngot  %s", c.want, got)
+			}
+		})
+	}
+}
+
+// TestBroadcastOptionsStaysComparable fails to compile if BroadcastOptions
+// gains a field that makes it incomparable, which would break callers that
+// compare options with ==.
+func TestBroadcastOptionsStaysComparable(t *testing.T) {
+	a := customerio.BroadcastOptions{ScheduledAt: 1, RateLimit: &customerio.BroadcastRateLimit{Rate: 1, Period: "hour"}}
+	b := a
+	if a != b {
+		t.Error("expected equal options")
+	}
+}
