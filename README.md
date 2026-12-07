@@ -812,6 +812,44 @@ if err := client.DeleteSnippet(context.Background(), snippet.Name); err != nil {
 
 A snippet's `Name` is unique in the workspace, and its `Value` is plain text or Liquid; both are required, and the API trims leading and trailing whitespace from them. `CreateSnippet` fails with a 422 when a snippet with that name already exists. Only a snippet that is not in use can be deleted: the API answers 400 for one that is.
 
+### Managing reporting webhooks
+
+Reporting webhooks post message and subscription events, like `email_delivered` or `customer_unsubscribed`, to a URL of yours as they happen. `ListReportingWebhooks` lists them, `CreateReportingWebhook` creates one, `GetReportingWebhook` reads one by ID, `UpdateReportingWebhook` changes one, and `DeleteReportingWebhook` deletes one:
+
+```go
+webhook, err := client.CreateReportingWebhook(context.Background(), &customerio.CreateReportingWebhookRequest{
+  Name:     "Deliveries",
+  Endpoint: "https://example.com/webhook",
+  Events:   []string{"email_delivered", "email_bounced"},
+})
+if err != nil {
+  // handle error
+}
+
+// Only the fields that are set change.
+disabled := true
+webhook, err = client.UpdateReportingWebhook(context.Background(), webhook.ID, &customerio.UpdateReportingWebhookRequest{
+  Disabled: &disabled,
+})
+if err != nil {
+  // handle error
+}
+
+webhooks, err := client.ListReportingWebhooks(context.Background())
+if err != nil {
+  // handle error
+}
+for _, w := range webhooks {
+  fmt.Println(w.ID, w.Name, w.Disabled)
+}
+
+if err := client.DeleteReportingWebhook(context.Background(), webhook.ID); err != nil {
+  // handle error
+}
+```
+
+`Endpoint` is required when you create a webhook. Unless `Disabled` is true, a new webhook starts posting events as soon as it is created, and an enabled webhook needs at least one event. `FullResolution` posts every open and click instead of only unique ones, and `WithContent` adds the message content to `sent` events. In an `UpdateReportingWebhookRequest` every field is a pointer: only the fields you set are sent, so a field left `nil` keeps its value, and `Events` replaces the whole list.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
