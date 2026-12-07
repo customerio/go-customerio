@@ -743,6 +743,39 @@ page, err := client.ListActivities(context.Background(), customerio.ListActiviti
 
 Every option is optional. `Name` (an event or attribute name) works only together with `Type`, and `Deleted: true` adds the activities of people who were deleted. Pages hold 10 activities by default and up to 100 with `Limit`. Activity from the past 30 days is always there; older activity may not be.
 
+### Listing messages
+
+`ListMessages` lists the deliveries (individual messages) across the workspace, newest first, with their metrics. It returns the same page as `GetCustomerMessages` and `GetBroadcastMessages`. `GetMessage` reads one delivery by its `ID`, and `GetArchivedMessage` reads the archived copy of what was sent:
+
+```go
+// Delivered messages of campaign 23, 100 at a time.
+opts := customerio.ListMessagesOptions{CampaignID: 23, Metric: "delivered", Limit: 100}
+page, err := client.ListMessages(context.Background(), opts)
+if err != nil {
+  // handle error
+}
+for _, message := range page.Messages {
+  fmt.Println(message.ID, message.Created)
+}
+opts.Start = page.Next // read the next page with the same options
+
+message, err := client.GetMessage(context.Background(), page.Messages[0].ID, customerio.GetMessageOptions{
+  GetTrackedResponses: true,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(message.Metrics, message.TrackedResponses)
+
+archived, err := client.GetArchivedMessage(context.Background(), message.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(archived.Recipient, archived.Subject)
+```
+
+Every option is optional. Set at most one of `CampaignID`, `NewsletterID` and `ActionID`, `Drafts: true` lists drafts instead of sent messages, and `GetTrackedResponses: true` adds in-app survey responses. Pages hold 50 deliveries by default and up to 1000 with `Limit`. Without `StartTS` and `EndTS` the list covers the last 6 months. `GetArchivedMessage` is limited to 100 requests a day.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
