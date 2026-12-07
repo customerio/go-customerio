@@ -1228,6 +1228,48 @@ fmt.Println(status.State) // queued, then applied
 
 `CreateCollectionSource` connects an S3, Cloud Storage or Azure bucket from a `CreateCollectionSourceRequest` (`Name`, `Provider`, `Bucket`, `Prefix`, `Region` for S3, and `Credentials`); the API reads the bucket before it saves the source. `CheckCollectionSource` checks the credentials can still read it, and `DeleteCollectionSource` disconnects it. `SetCollectionSync` makes a collection load new or changed files from a folder of a source every `PollHours`, `PollCollectionSync` checks the folder now, and `DeleteCollectionSync` stops the sync; the collection needs a key field.
 
+## Managing assets
+
+The `APIClient` manages the files and folders of the asset library through the App API. `CreateAsset` uploads a file as `multipart/form-data` from a `CreateAssetRequest`: the content as an `io.Reader` in `Data` and a `Filename`, plus an optional `Name` (the filename by default) and `ParentFolderID` (the root level by default). The part's content type comes from `ContentType`, or from the extension of `Filename` (`.bmp`, `.jpg`, `.jpeg`, `.png`, `.gif` or `.pdf`). The API accepts those images and PDF files up to 2 MB.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+folder, err := client.CreateAssetFolder(context.Background(), &customerio.CreateAssetFolderRequest{Name: "Banners"})
+if err != nil {
+  // handle error
+}
+
+f, err := os.Open("spring-sale.png")
+if err != nil {
+  // handle error
+}
+defer f.Close()
+
+asset, err := client.CreateAsset(context.Background(), &customerio.CreateAssetRequest{
+  Data:           f,
+  Filename:       "spring-sale.png",
+  ParentFolderID: folder.ID,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(asset.Path)
+
+// The files directly in the folder, 100 at a time.
+page, err := client.ListAssets(context.Background(), customerio.AssetListOptions{
+  ParentFolderID:        folder.ID,
+  DirectDescendantsOnly: true,
+  Limit:                 100,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(page.Meta.Pagination.Total)
+```
+
+`ListAssets` and `ListAssetFolders` read a page of files or folders: everything with the zero `AssetListOptions`, or what is in `ParentFolderID` and its subfolders (only its direct children with `DirectDescendantsOnly`), a `Page` at a time. `GetAsset` and `GetAssetFolder` read one. `UpdateAsset` and `UpdateAssetFolder` rename a file or folder, or move it with `ParentFolderID` (a pointer to 0 moves it to the root level); the content of a file can't be changed. `DeleteAsset` deletes a file that isn't in use, and `DeleteAssetFolder` an empty folder.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
