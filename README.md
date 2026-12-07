@@ -1065,6 +1065,45 @@ for _, message := range messages.Messages {
 
 `GetNewsletterContentMetrics` reads the same metrics for one content variant. `GetNewsletterMetricsLinks` returns the clicks per tracked link and takes the same `LinkMetricsOptions` as the broadcast and campaign link metrics; `GetNewsletterContentMetricsLinks` does the same for one variant, `Unique` included. `GetNewsletterMessages` returns the same page as `ListMessages`. `GetNewsletterLanguage` answers 400 when the one-time send has no variant in that language.
 
+### Updating one-time send variants, translations and A/B test groups
+
+Before a one-time send is sent, you can change its content variants, add and remove translations, and add A/B test groups. `UpdateNewsletterContent` changes one variant by its content ID, and `UpdateNewsletterLanguage` the variant in one language, or the default-language variant when the language is empty. Both take an `UpdateNewsletterContentRequest` and change only the fields you set; fields left nil are not sent. `CreateNewsletterLanguage` adds a translation and `DeleteNewsletterLanguage` removes one; the default language can't be removed.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+subject := "This week"
+content, err := client.UpdateNewsletterContent(context.Background(), 128275, 45, &customerio.UpdateNewsletterContentRequest{
+  Subject: &subject,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(content.Subject)
+
+// Add a French translation. An email needs Subject and Body.
+subjectFR, bodyFR := "Cette semaine", "<p>Bonjour</p>"
+newsletter, err := client.CreateNewsletterLanguage(context.Background(), 128275, &customerio.CreateNewsletterLanguageRequest{
+  Language: "fr",
+  Subject:  &subjectFR,
+  Body:     &bodyFR,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(newsletter.ContentIDs) // includes the new variant
+
+if err := client.DeleteNewsletterLanguage(context.Background(), 128275, "fr"); err != nil {
+  // handle error
+}
+```
+
+`CreateNewsletterLanguageRequest` needs the content the one-time send's channel requires (an email needs `Subject` and `Body`), or the API answers 422; optional content left nil is copied from the default-language variant untranslated.
+
+`CreateNewsletterTestGroup` adds an A/B test group as a copy of the existing content, and `GetNewsletterTestGroups` lists the groups with their content IDs. Once a one-time send has more than one test group, use `GetNewsletterTestGroupLanguage`, `CreateNewsletterTestGroupLanguage`, `UpdateNewsletterTestGroupLanguage` and `DeleteNewsletterTestGroupLanguage`, which take the test group ID (it can be 0) and otherwise work like the calls above.
+
+Content made with the drag-and-drop editor, Design Studio emails, and in-app or inbox message content can't be changed this way.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
