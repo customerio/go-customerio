@@ -9,8 +9,9 @@ import "context"
 //
 // Each item is an IP address as a plain string, such as "35.188.196.183".
 // The call takes no parameters and needs no particular key: the list is the
-// same for every workspace. The API answers 429, a *CustomerIOError, when it
-// is called too often.
+// same for every workspace in a region, and the EU list differs from the US
+// one, so use the client's region (WithRegion) for the workspaces you send
+// from. The API answers 429, a *CustomerIOError, when it is called too often.
 func (c *APIClient) ListIPAddresses(ctx context.Context) ([]string, error) {
 	var resp struct {
 		IPAddresses []string `json:"ip_addresses"`

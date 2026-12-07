@@ -1346,7 +1346,7 @@ for _, address := range addresses {
 }
 ```
 
-The addresses apply to all message types and webhooks, except push notifications.
+The addresses apply to all message types and webhooks, except push notifications. The list is the same for every workspace in a region, but the EU list differs from the US one: call it with the region your workspace is in.
 
 ## Managing ESP suppressions
 
