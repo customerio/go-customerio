@@ -752,6 +752,26 @@ for {
 
 `GetSegment` reads one segment, and `GetSegmentUsedBy` lists the campaigns and newsletters that use it. A segment whose `State` is `"build"` is still being calculated, so its count and members may change.
 
+### Creating and deleting manual segments
+
+`CreateSegment` creates an empty manual segment and returns it; `Description` is optional. Add people to it with the Track client's `AddPeopleToSegment`. `DeleteSegment` deletes a manual segment by ID:
+
+```go
+segment, err := client.CreateSegment(context.Background(), &customerio.CreateSegmentRequest{
+  Name:        "VIP",
+  Description: "Hand-picked people",
+})
+if err != nil {
+  // handle error
+}
+
+if err := client.DeleteSegment(context.Background(), segment.ID); err != nil {
+  // handle error
+}
+```
+
+Data-driven and snapshot segments can't be created or deleted this way. A manual segment used in another segment, an automation, an unsent one-time send or a SQL import can't be deleted either: the API answers with a 422, returned as a `*customerio.CustomerIOError`.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
