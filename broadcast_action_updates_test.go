@@ -68,6 +68,7 @@ func TestUpdateBroadcastAction(t *testing.T) {
 			"reply_to_id":    float64(3),
 			"preheader_text": "",
 			"body_amp":       "<p>amp</p>",
+			"body_plain":     "hi",
 			"headers":        []any{map[string]any{"name": "X-Tag", "value": "welcome"}},
 		}
 		if !reflect.DeepEqual(payload, want) {
@@ -76,7 +77,7 @@ func TestUpdateBroadcastAction(t *testing.T) {
 	})
 	defer srv.Close()
 
-	body, recipient, state, subject, preheader, amp := "<p>hi</p>", "{{customer.email}}", "draft", "Hello", "", "<p>amp</p>"
+	body, recipient, state, subject, preheader, amp, plain := "<p>hi</p>", "{{customer.email}}", "draft", "Hello", "", "<p>amp</p>", "hi"
 	fromID, replyToID := 1, 3
 	action, err := api.UpdateBroadcastAction(context.Background(), 2, 96, &customerio.UpdateBroadcastActionRequest{
 		Body:          &body,
@@ -87,6 +88,7 @@ func TestUpdateBroadcastAction(t *testing.T) {
 		ReplyToID:     &replyToID,
 		PreheaderText: &preheader,
 		BodyAMP:       &amp,
+		BodyPlain:     &plain,
 		Headers:       []customerio.BroadcastActionHeader{{Name: "X-Tag", Value: "welcome"}},
 	})
 	if err != nil {

@@ -35,6 +35,8 @@ type UpdateBroadcastActionRequest struct {
 	PreheaderText *string `json:"preheader_text,omitempty"`
 	// BodyAMP is the AMP version of an email body.
 	BodyAMP *string `json:"body_amp,omitempty"`
+	// BodyPlain is the plain-text version of an email body.
+	BodyPlain *string `json:"body_plain,omitempty"`
 	// Headers are headers to add or change, for an email or a webhook. An
 	// empty list is not sent.
 	Headers []BroadcastActionHeader `json:"headers,omitempty"`
