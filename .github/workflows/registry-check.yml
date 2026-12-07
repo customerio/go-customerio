@@ -1,8 +1,9 @@
 name: Registry check
 
-# Runs when the GitHub release is published. Confirms the Go module proxy serves the new
-# version, because that is where `go get` looks. Alerts Slack if it is still
-# missing after about 50 minutes. Run it by hand with a version to test.
+# Started by the release workflow with the new tag, and also runs when a release is
+# published by hand. Confirms the Go module proxy serves the new version, because
+# that is where `go get` looks. Alerts Slack if it is still missing after about
+# 50 minutes. Run it by hand with a version to test.
 on:
   release:
     types: [published]

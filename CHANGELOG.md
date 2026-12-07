@@ -1,6 +1,6 @@
 # Changelog
 
-v3.14.0 and v3.15.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
+v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
 ## [3.13.0](https://github.com/customerio/go-customerio/compare/v3.12.0...v3.13.0) (2026-11-04)
 
