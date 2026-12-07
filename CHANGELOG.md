@@ -2,6 +2,27 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.19.0](https://github.com/customerio/go-customerio/compare/v3.18.0...v3.19.0) (2026-12-07)
+
+
+### Features
+
+* **campaigns:** add campaign action and translation update calls ([#123](https://github.com/customerio/go-customerio/issues/123)) ([a7ea318](https://github.com/customerio/go-customerio/commit/a7ea31836bd9c69882c3c72144e4b1d864c7daca))
+* **campaigns:** add campaign list, lookup, action, metrics and message reads ([#121](https://github.com/customerio/go-customerio/issues/121)) ([f58b5d3](https://github.com/customerio/go-customerio/commit/f58b5d3188f34cb39aa3f23d0ddabc7553154e42))
+* **campaigns:** add the webhook request method to campaign actions ([#124](https://github.com/customerio/go-customerio/issues/124)) ([52fa826](https://github.com/customerio/go-customerio/commit/52fa826bb8e61f26307aed81b45a4c9731bed67d))
+* **campaigns:** add trigger scheduling, phones and filter options, and trigger status, errors and cancel calls ([#122](https://github.com/customerio/go-customerio/issues/122)) ([f083eb5](https://github.com/customerio/go-customerio/commit/f083eb5dd120b08fac28ec705b6229399f34549d))
+* **collections:** add collection, content, write, sync and source reads ([#128](https://github.com/customerio/go-customerio/issues/128)) ([2c20fd0](https://github.com/customerio/go-customerio/commit/2c20fd0e96ec6814f5c78af65d69346fe32613b8))
+* **collections:** add collection, content, write, sync and source writes ([#132](https://github.com/customerio/go-customerio/issues/132)) ([ed9c47e](https://github.com/customerio/go-customerio/commit/ed9c47e93db31c2a4b9e7c1160f0e493a4a6e2b4))
+* **newsletters:** add create, delete, send and schedule for one-time sends ([#127](https://github.com/customerio/go-customerio/issues/127)) ([d4e0e04](https://github.com/customerio/go-customerio/commit/d4e0e0474304b6a299aeed6acf287066d0237a9c))
+* **newsletters:** add one-time send read requests ([#125](https://github.com/customerio/go-customerio/issues/125)) ([676fd0e](https://github.com/customerio/go-customerio/commit/676fd0ef7a4830518c922039a0c50cf7b2d5fb7f))
+* **newsletters:** add one-time send variant, translation and test group requests ([#126](https://github.com/customerio/go-customerio/issues/126)) ([0a7a90b](https://github.com/customerio/go-customerio/commit/0a7a90b9b6a32c87d44c0b60203b23d3b2f34d71))
+* **reporting_webhooks:** add reporting webhook list, get, create, update and delete calls ([a322566](https://github.com/customerio/go-customerio/commit/a322566ae2bd7e18dee6b5981b9bb29563f4dd7d))
+
+
+### Bug Fixes
+
+* **collections:** read collection content past 1 MB ([#130](https://github.com/customerio/go-customerio/issues/130)) ([cf2e316](https://github.com/customerio/go-customerio/commit/cf2e316e93bd71e9c11cf7704043d01a7a13ce54))
+
 ## [3.13.0](https://github.com/customerio/go-customerio/compare/v3.12.0...v3.13.0) (2026-11-04)
 
 ### Features
