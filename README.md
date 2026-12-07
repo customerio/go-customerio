@@ -1297,6 +1297,39 @@ for {
 
 `Hidden` filters on whether a sender is hidden: a pointer to `true` returns only hidden senders, a pointer to `false` only the others, and nil returns both. `GetSenderIdentity` reads one sender, and `GetSenderIdentityUsedBy` lists the campaign messages and the one-time send content IDs that use it; it answers 404 for a sender that no campaign or one-time send message uses.
 
+## Reading the subscription center
+
+The `APIClient` reads your subscription center's topics and channels through the App API, and creates links to a person's standalone subscription center page:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+topics, err := client.ListSubscriptionTopics(context.Background())
+if err != nil {
+  // handle error
+}
+for _, topic := range topics {
+  fmt.Println(topic.Identifier, topic.Name, topic.SubscribedByDefault)
+}
+
+channels, err := client.ListSubscriptionChannels(context.Background())
+if err != nil {
+  // handle error
+}
+for _, channel := range channels {
+  fmt.Println(channel.Type, channel.Name, channel.SubscribedByDefault)
+}
+
+// A link to person 5's subscription center, valid for 24 hours.
+token, err := client.GetSubscriptionCenterToken(context.Background(), "5")
+if err != nil {
+  // handle error
+}
+fmt.Println(token.URL)
+```
+
+Both lists are empty when the workspace has no topics or no channel options. `GetSubscriptionCenterToken` takes the person's ID or their cio_id (without a `cio_` prefix) and answers 400 for a value that matches nobody in the workspace.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
