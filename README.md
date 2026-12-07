@@ -438,6 +438,51 @@ if err != nil {
 fmt.Println(body)
 ```
 
+## Reading transactional message deliveries and metrics
+
+The `APIClient` reads what a transactional message sent through the App API. List the messages with `ListTransactionalMessages`, then read one's metrics, link clicks and deliveries:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+// Daily counts for the last 7 days, keyed by metric name.
+report, err := client.GetTransactionalMessageMetrics(context.Background(), 3, customerio.TransactionalMetricsOptions{
+  Period: customerio.MetricsPeriodDays,
+  Steps:  7,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(report.Series["sent"], report.Series["opened"])
+
+// Clicks per tracked link. Set Unique to count each person once.
+links, err := client.GetTransactionalMessageLinkMetrics(context.Background(), 3, customerio.LinkMetricsOptions{})
+if err != nil {
+  // handle error
+}
+for _, link := range links {
+  fmt.Println(link.Href, link.Series["clicked"])
+}
+
+// Delivered messages, 100 at a time.
+opts := customerio.TransactionalDeliveriesOptions{Metric: "delivered", Limit: 100}
+for {
+  page, err := client.GetTransactionalMessageDeliveries(context.Background(), 3, opts)
+  if err != nil {
+    // handle error
+  }
+  for _, delivery := range page.Messages {
+    fmt.Println(delivery.ID, delivery.Recipient, delivery.Metrics["delivered"])
+  }
+  if page.Next == "" {
+    break
+  }
+  opts.Start = page.Next
+}
+```
+
+Without `StartTS` and `EndTS`, `GetTransactionalMessageDeliveries` returns the last 6 months of deliveries.
+
 ## Triggering API Broadcasts
 
 Use `(c *customerio.APIClient).TriggerBroadcast` to trigger a broadcast campaign. [Learn more about triggering a broadcast here](https://docs.customer.io/journeys/api-triggered-broadcasts/) via the App API.
