@@ -1348,6 +1348,45 @@ for _, address := range addresses {
 
 The addresses apply to all message types and webhooks, except push notifications.
 
+## Managing ESP suppressions
+
+The email service provider (ESP) suppresses addresses that bounce or report spam. `SearchSuppression` tells you whether, and why, an address is suppressed:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+ctx := context.Background()
+
+result, err := client.SearchSuppression(ctx, "person@example.com")
+if err != nil {
+  // handle error
+}
+if result.Category != "" {
+  fmt.Println("suppressed as", result.Category)
+}
+```
+
+`ListSuppressions` reads one list with offset paging, and `ListDomainSuppressions` pages through one sending domain with the `Next` cursor, which is faster for a large list:
+
+```go
+page, err := client.ListDomainSuppressions(ctx, "mail.example.com", customerio.SuppressionTypeBounces,
+  customerio.DomainSuppressionsOptions{Limit: 1000})
+if err != nil {
+  // handle error
+}
+for _, s := range page.Suppressions {
+  fmt.Println(s.Email, s.Reason)
+}
+// Next page: DomainSuppressionsOptions{Limit: 1000, Start: page.Next}
+```
+
+`CreateSuppression` and `DeleteSuppression` add an address to, or remove it from, the bounces or spam reports list (`SuppressionTypeBounces` or `SuppressionTypeSpamReports`). The address is suppressed only at the ESP; the person stays in your workspace:
+
+```go
+err = client.CreateSuppression(ctx, customerio.SuppressionTypeBounces, "person@example.com")
+// ...
+err = client.DeleteSuppression(ctx, customerio.SuppressionTypeBounces, "person@example.com")
+```
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
