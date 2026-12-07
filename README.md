@@ -1192,6 +1192,42 @@ With the zero options the API returns the whole collection as JSON Lines, one ro
 
 `GetCollectionWrite` reads the status of a write you submitted, by the ID the write returned. `GetCollectionSync` reads a collection's sync from a collection source and `GetCollectionSyncRejects` pages through the rows it couldn't load; both answer 404 when the collection has no sync. `ListCollectionSources` lists the cloud storage buckets connected as sources and `GetCollectionSource` reads one; the API never returns a source's credentials.
 
+### Creating and updating collections
+
+`CreateCollection` creates a collection from a `CreateCollectionRequest`: a `Name`, and the rows as `Data` or a `URL` of a CSV or JSON file, not both. `KeyField` names the attribute that holds each row's unique key, which writing, deleting or reading rows by key needs; `DeleteField` names an attribute that marks a row for deletion. `UpdateCollection` renames a collection, replaces its rows, or changes its key field or delete field (a pointer to an empty string removes either). `UpdateCollectionContent` replaces every row, sent as a JSON array. `DeleteCollection` deletes a collection and its rows.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+collection, _, err := client.CreateCollection(context.Background(), &customerio.CreateCollectionRequest{
+  Name:        "products",
+  Data:        []map[string]any{{"sku": "A-100", "price": 19}, {"sku": "A-101", "price": 24}},
+  KeyField:    "sku",
+  DeleteField: "deleted",
+})
+if err != nil {
+  // handle error
+}
+
+// Updates one row and deletes another, by key.
+write, err := client.SubmitCollectionWrite(context.Background(), collection.ID, &customerio.SubmitCollectionWriteRequest{
+  Data: []map[string]any{{"sku": "A-100", "price": 21}, {"sku": "A-101", "deleted": true}},
+})
+if err != nil {
+  // handle error
+}
+
+status, err := client.GetCollectionWrite(context.Background(), collection.ID, write.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(status.State) // queued, then applied
+```
+
+`SubmitCollectionWrite` adds, updates or deletes rows by key without replacing the rest; send `Data`, a `URL`, or a file in a collection source as `SourceID` and `Path`. The API queues it and returns the write, which `GetCollectionWrite` reads. `UpdateCollection` also returns a write when it queues a change of the key field or delete field (a 202), and `CreateCollection` from a `URL` and `UpdateCollectionContent` when the rows don't load in time; the write is nil otherwise.
+
+`CreateCollectionSource` connects an S3, Cloud Storage or Azure bucket from a `CreateCollectionSourceRequest` (`Name`, `Provider`, `Bucket`, `Prefix`, `Region` for S3, and `Credentials`); the API reads the bucket before it saves the source. `CheckCollectionSource` checks the credentials can still read it, and `DeleteCollectionSource` disconnects it. `SetCollectionSync` makes a collection load new or changed files from a folder of a source every `PollHours`, `PollCollectionSync` checks the folder now, and `DeleteCollectionSync` stops the sync; the collection needs a key field.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
