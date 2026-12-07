@@ -141,6 +141,8 @@ type CampaignAction struct {
 
 	// URL is the address a webhook action calls.
 	URL string `json:"url"`
+	// RequestMethod is the HTTP method a webhook action uses, such as "POST".
+	RequestMethod string `json:"request_method"`
 }
 
 // CampaignActionPage is one page of campaign actions.

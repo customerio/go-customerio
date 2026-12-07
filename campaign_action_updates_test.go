@@ -82,7 +82,7 @@ func TestUpdateCampaignAction(t *testing.T) {
 }
 
 func TestUpdateCampaignActionWebhook(t *testing.T) {
-	response := `{"action":{"id":"98","campaign_id":5,"type":"webhook","url":"https://example.com/hook","headers":"[]"}}`
+	response := `{"action":{"id":"98","campaign_id":5,"type":"webhook","url":"https://example.com/hook","request_method":"put","headers":"[]"}}`
 	api, srv := importServer(t, http.StatusOK, response, func(req *http.Request, body []byte) {
 		expectBroadcastPut(t, req, "/v1/campaigns/5/actions/98")
 		if string(body) != `{"url":"https://example.com/hook","method":"put"}` {
@@ -96,7 +96,7 @@ func TestUpdateCampaignActionWebhook(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := customerio.CampaignAction{ID: 98, CampaignID: 5, Type: "webhook", URL: "https://example.com/hook", Headers: "[]"}
+	want := customerio.CampaignAction{ID: 98, CampaignID: 5, Type: "webhook", URL: "https://example.com/hook", RequestMethod: "put", Headers: "[]"}
 	if !reflect.DeepEqual(*action, want) {
 		t.Errorf("want %#v got %#v", want, *action)
 	}

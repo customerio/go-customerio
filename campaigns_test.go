@@ -221,8 +221,8 @@ func TestCampaignActionTypeFields(t *testing.T) {
 		},
 		{
 			"webhook",
-			`{"id":"3","campaign_id":5,"type":"webhook","url":"https://example.com/hook","headers":"{}"}`,
-			customerio.CampaignAction{ID: 3, CampaignID: 5, Type: "webhook", URL: "https://example.com/hook", Headers: "{}"},
+			`{"id":"3","campaign_id":5,"type":"webhook","url":"https://example.com/hook","request_method":"POST","headers":"{}"}`,
+			customerio.CampaignAction{ID: 3, CampaignID: 5, Type: "webhook", URL: "https://example.com/hook", RequestMethod: "POST", Headers: "{}"},
 		},
 	}
 	for _, c := range cases {
