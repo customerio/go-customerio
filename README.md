@@ -1063,7 +1063,7 @@ for _, message := range messages.Messages {
 }
 ```
 
-`GetNewsletterContentMetrics` reads the same metrics for one content variant. `GetNewsletterMetricsLinks` returns the clicks per tracked link and takes the same `LinkMetricsOptions` as the broadcast and campaign link metrics; `GetNewsletterContentMetricsLinks` does the same for one variant and takes `Period` and `Steps`. `GetNewsletterMessages` returns the same page as `ListMessages`. `GetNewsletterLanguage` answers 400 when the one-time send has no variant in that language.
+`GetNewsletterContentMetrics` reads the same metrics for one content variant. `GetNewsletterMetricsLinks` returns the clicks per tracked link and takes the same `LinkMetricsOptions` as the broadcast and campaign link metrics; `GetNewsletterContentMetricsLinks` does the same for one variant, `Unique` included. `GetNewsletterMessages` returns the same page as `ListMessages`. `GetNewsletterLanguage` answers 400 when the one-time send has no variant in that language.
 
 ## Reading segments
 

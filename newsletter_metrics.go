@@ -6,8 +6,9 @@ import (
 )
 
 // NewsletterMetricsOptions narrows the metrics of a one-time send or of one of
-// its content variants. It has no Type: the report covers every channel. The
-// zero value asks for the API's defaults.
+// its content variants, as read by GetNewsletterMetrics and
+// GetNewsletterContentMetrics. It has no Type: the report covers every
+// channel. The zero value asks for the API's defaults.
 type NewsletterMetricsOptions struct {
 	// Period is the unit of time for each step. The API defaults to days.
 	Period MetricsPeriod
@@ -69,9 +70,9 @@ func (c *APIClient) GetNewsletterContentMetrics(ctx context.Context, newsletterI
 
 // GetNewsletterContentMetricsLinks reads the click metrics of each tracked
 // link in one content variant of a one-time send by sending a GET to
-// /v1/newsletters/{id}/contents/{content_id}/metrics/links. It takes the
-// same Period and Steps as the variant's metrics.
-func (c *APIClient) GetNewsletterContentMetricsLinks(ctx context.Context, newsletterID, contentID int, opts NewsletterMetricsOptions) ([]LinkMetrics, error) {
+// /v1/newsletters/{id}/contents/{content_id}/metrics/links. Set opts.Unique
+// to count unique clicks.
+func (c *APIClient) GetNewsletterContentMetricsLinks(ctx context.Context, newsletterID, contentID int, opts LinkMetricsOptions) ([]LinkMetrics, error) {
 	if newsletterID <= 0 {
 		return nil, ParamError{Param: "newsletterID"}
 	}

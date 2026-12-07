@@ -23,9 +23,9 @@ func TestNewsletterMetricsCallsRejectInvalidParams(t *testing.T) {
 	checkParamError(t, err, "newsletterID")
 	_, err = api.GetNewsletterContentMetrics(ctx, 72, 0, customerio.NewsletterMetricsOptions{})
 	checkParamError(t, err, "contentID")
-	_, err = api.GetNewsletterContentMetricsLinks(ctx, 0, 45, customerio.NewsletterMetricsOptions{})
+	_, err = api.GetNewsletterContentMetricsLinks(ctx, 0, 45, customerio.LinkMetricsOptions{})
 	checkParamError(t, err, "newsletterID")
-	_, err = api.GetNewsletterContentMetricsLinks(ctx, 72, -1, customerio.NewsletterMetricsOptions{})
+	_, err = api.GetNewsletterContentMetricsLinks(ctx, 72, -1, customerio.LinkMetricsOptions{})
 	checkParamError(t, err, "contentID")
 }
 
@@ -139,11 +139,28 @@ func TestGetNewsletterContentMetricsLinks(t *testing.T) {
 	})
 	defer srv.Close()
 
-	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.NewsletterMetricsOptions{Period: customerio.MetricsPeriodMonths, Steps: 12})
+	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.LinkMetricsOptions{Period: customerio.MetricsPeriodMonths, Steps: 12})
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []customerio.LinkMetrics{{LinkID: 99, Href: "mailto:hi@example.com", Series: customerio.MetricSeries{"clicked": {0, 2}}}}
+	if !reflect.DeepEqual(links, want) {
+		t.Errorf("want %#v got %#v", want, links)
+	}
+}
+
+func TestGetNewsletterContentMetricsLinksUnique(t *testing.T) {
+	response := `{"links":[{"link":{"id":99,"href":"https://example.com"},"metric":{"series":{"clicked":[0,1]}}}]}`
+	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
+		expectBroadcastGet(t, req, "/v1/newsletters/72/contents/178/metrics/links", url.Values{"period": {"months"}, "steps": {"12"}, "unique": {"true"}})
+	})
+	defer srv.Close()
+
+	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.LinkMetricsOptions{Period: customerio.MetricsPeriodMonths, Steps: 12, Unique: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []customerio.LinkMetrics{{LinkID: 99, Href: "https://example.com", Series: customerio.MetricSeries{"clicked": {0, 1}}}}
 	if !reflect.DeepEqual(links, want) {
 		t.Errorf("want %#v got %#v", want, links)
 	}
@@ -155,7 +172,7 @@ func TestGetNewsletterContentMetricsLinksDefaults(t *testing.T) {
 	})
 	defer srv.Close()
 
-	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.NewsletterMetricsOptions{})
+	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.LinkMetricsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +185,7 @@ func TestGetNewsletterContentMetricsLinksError(t *testing.T) {
 	api, srv := broadcastReadServer(t, http.StatusNotFound, `{"errors":[{"detail":"not found","status":"404"}]}`, nil)
 	defer srv.Close()
 
-	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.NewsletterMetricsOptions{})
+	links, err := api.GetNewsletterContentMetricsLinks(context.Background(), 72, 178, customerio.LinkMetricsOptions{})
 	checkStatusError(t, err, http.StatusNotFound)
 	if links != nil {
 		t.Errorf("expected nil links, got %#v", links)
