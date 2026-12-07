@@ -532,7 +532,74 @@ if err != nil {
 fmt.Println(resp.ID)
 ```
 
-You can also use `Ids`, `PerUserData`, or `DataFileURL` as the direct recipient field. `BroadcastOptions` carries the per-recipient processing flags (`IDIgnoreMissing`, `EmailIgnoreMissing`, `EmailAddDuplicates`); only the flags that apply to the chosen recipient field are sent — others are dropped to match API expectations.
+You can also use `Ids`, `PerUserData`, `DataFileURL`, or `Phones` as the direct recipient field. `BroadcastOptions` carries the per-recipient processing flags (`IDIgnoreMissing`, `EmailIgnoreMissing`, `EmailAddDuplicates`, `PhoneIgnoreMissing`, `PhoneAddDuplicates`); only the flags that apply to the chosen recipient field are sent — others are dropped to match API expectations.
+
+`Phones` matches each number to the `phone` attribute of a person who already exists; include the country code. `PhoneIgnoreMissing` skips numbers that match no one, and `PhoneAddDuplicates` sends to every person who holds a number; both also apply to the `phone` key in `PerUserData` and `DataFileURL` entries.
+
+### Scheduling, pacing and filtering a broadcast
+
+`BroadcastOptions` can also schedule the send (`ScheduledAt`, a unix timestamp in seconds), discard messages that haven't gone out after a while (`ExpiresAfter`, in seconds, up to 30 days), and let people in at a fixed rate (`RateLimit`). These work with any recipients. `BroadcastRecipients.Filter` narrows the audience to the people who also match a filter, such as only the listed people who have a device:
+
+```go
+resp, err := client.TriggerBroadcast(
+  context.Background(),
+  broadcastID,
+  map[string]any{"name": "gopher"},
+  customerio.BroadcastRecipients{
+    Ids: []string{"user-1", "user-2"},
+    Filter: map[string]any{
+      "device_attribute": map[string]any{"field": "id", "operator": "exists"},
+    },
+  },
+  customerio.BroadcastOptions{
+    ScheduledAt:  time.Now().Add(2 * time.Hour).Unix(),
+    ExpiresAfter: 3600,
+    RateLimit:    &customerio.BroadcastRateLimit{Rate: 1000, Period: "hour"},
+  },
+)
+if err != nil {
+  // handle error
+}
+fmt.Println(resp.ID) // the trigger ID
+```
+
+A filter takes `segment`, `attribute` and `device_attribute` conditions, combined with `and`, `or` and `not`. It needs an audience to narrow: `Segment` or a non-empty direct recipient field. For a scheduled send, the audience given by a direct recipient field is fixed when you make the request, while a `Segment` is evaluated when the send fires.
+
+### Following and cancelling a trigger
+
+`TriggerBroadcast` returns the trigger ID. `GetBroadcastTriggerStatus` reads the trigger, `GetBroadcastTriggerErrors` pages through the errors it hit resolving its audience or data file, and `CancelBroadcastTrigger` cancels a scheduled trigger before it fires:
+
+```go
+trigger, err := client.GetBroadcastTriggerStatus(context.Background(), broadcastID, resp.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(trigger.ScheduledAt, trigger.ProcessedAt, trigger.AudienceCount)
+
+opts := customerio.BroadcastTriggerErrorsOptions{Limit: 100}
+for {
+  page, err := client.GetBroadcastTriggerErrors(context.Background(), broadcastID, resp.ID, opts)
+  if err != nil {
+    // handle error
+  }
+  for _, msg := range page.Errors {
+    fmt.Println(msg)
+  }
+  // Stop on 0: a Start of 0 returns the first page again.
+  if page.Next == 0 || len(page.Errors) == 0 {
+    break
+  }
+  opts.Start = page.Next
+}
+
+cancelled, err := client.CancelBroadcastTrigger(context.Background(), broadcastID, resp.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(cancelled.CancelledAt)
+```
+
+A trigger with a `RateLimit` can also be cancelled while it sends: no more people enter the broadcast, and those already in continue through the workflow. Cancelling a trigger doesn't cancel the broadcast. When the trigger is resolving its audience, sending without a `RateLimit`, or already sent, the API answers 409, returned as a `*customerio.CustomerIOError`. `GetBroadcastTriggers` lists a broadcast's triggers.
 
 ### Updating a broadcast action
 
