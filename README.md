@@ -1106,7 +1106,7 @@ Content made with the drag-and-drop editor, Design Studio emails, and in-app or 
 
 ### Creating, sending and scheduling one-time sends
 
-`CreateNewsletter` creates a one-time send from a `CreateNewsletterRequest`: a `Name`, a channel `Type`, an audience (`Recipients`, a filter over segments and attributes, or `RecipientFileURL`, not both) and the content the channel needs. Without `SendNow` or `ScheduledAt` it is created as a draft. `SendNewsletter` sends a draft now and `ScheduleNewsletter` sends it later; both deliver to the whole audience, real people included, so try them in a test workspace first. `DeleteNewsletter` deletes a one-time send with its content, settings and metrics.
+`CreateNewsletter` creates a one-time send from a `CreateNewsletterRequest`: a `Name`, a channel `Type` (`"email"` when empty), an audience (`Recipients`, a filter over segments and attributes, or `RecipientFileURL`, not both) and the content the channel needs. Without `SendNow` or `ScheduledAt` it is created as a draft. `SendNewsletter` sends a draft now and `ScheduleNewsletter` sends it later; both deliver to the whole audience, real people included, so try them in a test workspace first. `DeleteNewsletter` deletes a one-time send with its content, settings and metrics.
 
 ```go
 client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
