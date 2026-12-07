@@ -1387,6 +1387,37 @@ err = client.CreateSuppression(ctx, customerio.SuppressionTypeBounces, "person@e
 err = client.DeleteSuppression(ctx, customerio.SuppressionTypeBounces, "person@example.com")
 ```
 
+## Describing attributes and events in the data index
+
+`BatchUpdateAttributes` and `BatchUpdateEvents` add attributes and events to your workspace's data index, or update the ones it has, with a description of what each means (up to 255 characters). Descriptions help Customer.io's AI tools understand your data. Send up to 100 per call; each needs a `Name`:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+ctx := context.Background()
+
+err := client.BatchUpdateAttributes(ctx, []customerio.DataIndexAttribute{
+  {Name: "last_active", Description: "The last time the person used the app after logging in."},
+})
+if err != nil {
+  // handle error
+}
+
+err = client.BatchUpdateEvents(ctx, []customerio.DataIndexEvent{
+  {Name: "purchase_completed", Description: "The person completed a purchase."},
+})
+```
+
+On a Premium plan, `PrivacyLevel` marks an attribute as sensitive (`1`) or not (`0`). Leave it nil to send no level:
+
+```go
+sensitive := 1
+err = client.BatchUpdateAttributes(ctx, []customerio.DataIndexAttribute{
+  {Name: "date_of_birth", PrivacyLevel: &sensitive},
+})
+```
+
+These calls only describe your data: set attributes and send events with the Track or Pipelines API. A new attribute or event shows in the data index once a person has it.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
