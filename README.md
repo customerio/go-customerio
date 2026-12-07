@@ -821,6 +821,48 @@ export, err := client.CreateDeliveriesExport(context.Background(), &customerio.C
 
 Set at most one of `ActionID`, `CampaignID`, `TemplateID`, `NewsletterID` and `TransactionalMessageID`; when several are set, only the first in that order counts. `Drafts: true` exports drafts (messages not sent yet) instead of sent messages, not both. A range longer than 1 year is refused with a 400.
 
+## Reading objects
+
+The `APIClient` reads objects, such as companies or accounts, through the App API. List the object types with `ListObjectTypes`, find objects of one type with a filter, then read one:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+types, err := client.ListObjectTypes(context.Background())
+if err != nil {
+  // handle error
+}
+for _, t := range types {
+  fmt.Println(t.ID, t.Name)
+}
+
+// Companies (object type 1) with a name, 100 at a time.
+page, err := client.FindObjects(context.Background(), 1, map[string]any{
+  "object_attribute": map[string]any{"field": "name", "operator": "exists", "type_id": "1"},
+}, customerio.FindObjectsOptions{Limit: 100})
+if err != nil {
+  // handle error
+}
+fmt.Println(page.IDs, page.Next) // pass page.Next as Start for the next page
+
+object, err := client.GetObjectAttributes(context.Background(), 1, "acme", customerio.ObjectIDTypeObjectID)
+if err != nil {
+  // handle error
+}
+fmt.Println(object.Attributes["name"])
+
+// The people related to the object.
+rels, err := client.GetObjectRelationships(context.Background(), 1, "acme", customerio.ObjectRelationshipsOptions{Limit: 100})
+if err != nil {
+  // handle error
+}
+for _, rel := range rels.Relationships {
+  fmt.Println(rel.Identifiers.CioID)
+}
+```
+
+`FindObjects` only reads. Each `object_attribute` condition in its filter needs a `type_id` that matches the object type. Pass `customerio.ObjectIDTypeCioObjectID` to `GetObjectAttributes`, or as `IDType` in `ObjectRelationshipsOptions`, to look an object up by its `cio_object_id` instead of its `object_id`. An object can appear on more than one page of results.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
