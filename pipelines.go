@@ -280,13 +280,17 @@ type IdentifyPayload struct {
 	PipelinesCommon
 }
 
-// TrackPayload is the payload of PipelinesClient.Track. UserID or AnonymousID
-// is required, and so is Event.
+// TrackPayload is the payload of PipelinesClient.Track. Event is required,
+// and so is one of UserID, AnonymousID or GroupID.
 type TrackPayload struct {
 	// UserID is the person's ID in your system.
 	UserID string `json:"userId,omitempty"`
 	// AnonymousID identifies a person you don't know yet.
 	AnonymousID string `json:"anonymousId,omitempty"`
+	// GroupID is the ID of a group, like an account or organization, the
+	// event relates to. It can stand in for UserID and AnonymousID. It is
+	// sent at the top level, apart from Context.GroupID.
+	GroupID string `json:"groupId,omitempty"`
 	// Event is the event's name.
 	Event string `json:"event"`
 	// Properties are the event's attributes.
@@ -326,8 +330,8 @@ type ScreenPayload struct {
 	PipelinesCommon
 }
 
-// GroupPayload is the payload of PipelinesClient.Group. UserID or AnonymousID
-// is required, and so is GroupID.
+// GroupPayload is the payload of PipelinesClient.Group. GroupID is required.
+// Set UserID or AnonymousID as well to associate a person with the group.
 type GroupPayload struct {
 	// UserID is the person's ID in your system.
 	UserID string `json:"userId,omitempty"`
@@ -340,12 +344,15 @@ type GroupPayload struct {
 	PipelinesCommon
 }
 
-// AliasPayload is the payload of PipelinesClient.Alias. UserID and PreviousID
-// are required.
+// AliasPayload is the payload of PipelinesClient.Alias. PreviousID is
+// required, and so is UserID or AnonymousID.
 type AliasPayload struct {
 	// UserID is the person's ID in your system.
-	UserID string `json:"userId"`
-	// PreviousID is the ID to merge into UserID.
+	UserID string `json:"userId,omitempty"`
+	// AnonymousID identifies a person you don't know yet. It can stand in
+	// for UserID.
+	AnonymousID string `json:"anonymousId,omitempty"`
+	// PreviousID is the ID to merge into UserID or AnonymousID.
 	PreviousID string `json:"previousId"`
 	PipelinesCommon
 }
@@ -364,7 +371,7 @@ func (c *PipelinesClient) Identify(ctx context.Context, payload *IdentifyPayload
 	if payload == nil {
 		return ParamError{Param: "payload"}
 	}
-	if err := requireIdentity(payload.UserID, payload.AnonymousID); err != nil {
+	if err := payload.validate(); err != nil {
 		return err
 	}
 	p := *payload
@@ -372,18 +379,16 @@ func (c *PipelinesClient) Identify(ctx context.Context, payload *IdentifyPayload
 	return c.post(ctx, "/v1/identify", p)
 }
 
-// Track records an event for a person by sending a POST to /v1/track. It
-// returns a ParamError, without sending anything, when the payload is nil, has
-// neither UserID nor AnonymousID, or has no Event.
+// Track records an event for a person or a group by sending a POST to
+// /v1/track. It returns a ParamError, without sending anything, when the
+// payload is nil, has none of UserID, AnonymousID and GroupID, or has no
+// Event.
 func (c *PipelinesClient) Track(ctx context.Context, payload *TrackPayload) error {
 	if payload == nil {
 		return ParamError{Param: "payload"}
 	}
-	if err := requireIdentity(payload.UserID, payload.AnonymousID); err != nil {
+	if err := payload.validate(); err != nil {
 		return err
-	}
-	if strings.TrimSpace(payload.Event) == "" {
-		return ParamError{Param: "Event"}
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
@@ -397,7 +402,7 @@ func (c *PipelinesClient) Page(ctx context.Context, payload *PagePayload) error 
 	if payload == nil {
 		return ParamError{Param: "payload"}
 	}
-	if err := requireIdentity(payload.UserID, payload.AnonymousID); err != nil {
+	if err := payload.validate(); err != nil {
 		return err
 	}
 	p := *payload
@@ -412,7 +417,7 @@ func (c *PipelinesClient) Screen(ctx context.Context, payload *ScreenPayload) er
 	if payload == nil {
 		return ParamError{Param: "payload"}
 	}
-	if err := requireIdentity(payload.UserID, payload.AnonymousID); err != nil {
+	if err := payload.validate(); err != nil {
 		return err
 	}
 	p := *payload
@@ -420,37 +425,32 @@ func (c *PipelinesClient) Screen(ctx context.Context, payload *ScreenPayload) er
 	return c.post(ctx, "/v1/screen", p)
 }
 
-// Group associates a person with a group, like an account or organization, by
+// Group creates or updates a group, like an account or organization, and
+// associates the person in UserID or AnonymousID with it when one is set, by
 // sending a POST to /v1/group. It returns a ParamError, without sending
-// anything, when the payload is nil, has neither UserID nor AnonymousID, or
-// has no GroupID.
+// anything, when the payload is nil or has no GroupID.
 func (c *PipelinesClient) Group(ctx context.Context, payload *GroupPayload) error {
 	if payload == nil {
 		return ParamError{Param: "payload"}
 	}
-	if err := requireIdentity(payload.UserID, payload.AnonymousID); err != nil {
+	if err := payload.validate(); err != nil {
 		return err
-	}
-	if strings.TrimSpace(payload.GroupID) == "" {
-		return ParamError{Param: "GroupID"}
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
 	return c.post(ctx, "/v1/group", p)
 }
 
-// Alias merges two identities by aliasing PreviousID to UserID, by sending a
-// POST to /v1/alias. It returns a ParamError, without sending anything, when
-// the payload is nil or UserID or PreviousID is empty.
+// Alias merges two identities by aliasing PreviousID to UserID, or to
+// AnonymousID, by sending a POST to /v1/alias. It returns a ParamError,
+// without sending anything, when the payload is nil, has neither UserID nor
+// AnonymousID, or has no PreviousID.
 func (c *PipelinesClient) Alias(ctx context.Context, payload *AliasPayload) error {
 	if payload == nil {
 		return ParamError{Param: "payload"}
 	}
-	if strings.TrimSpace(payload.UserID) == "" {
-		return ParamError{Param: "UserID"}
-	}
-	if strings.TrimSpace(payload.PreviousID) == "" {
-		return ParamError{Param: "PreviousID"}
+	if err := payload.validate(); err != nil {
+		return err
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
@@ -461,29 +461,43 @@ func (c *PipelinesClient) Alias(ctx context.Context, payload *AliasPayload) erro
 // Each item goes with a type naming the call it is (identify, track, page,
 // screen, group or alias) and gets its own messageId, timestamp and
 // context.library when unset. The API takes up to 500KB per batch. It returns
-// a ParamError, without sending anything, when there are no items or an item
-// is nil.
+// a ParamError, without sending anything, when there are no items, an item is
+// nil, or an item misses a field its own call requires; for the last, Param
+// names the item's index and field, like "items[2].GroupID".
 func (c *PipelinesClient) Batch(ctx context.Context, items ...PipelinesBatchItem) error {
 	if len(items) == 0 {
 		return ParamError{Param: "items"}
 	}
 	batch := make([]any, 0, len(items))
-	for _, item := range items {
+	for i, item := range items {
 		if item == nil {
 			return ParamError{Param: "items"}
 		}
 		entry, err := item.pipelinesBatchEntry(c)
 		if err != nil {
-			return err
+			return batchItemError(i, err)
 		}
 		batch = append(batch, entry)
 	}
 	return c.post(ctx, "/v1/batch", map[string]any{"batch": batch})
 }
 
+// batchItemError puts the item's index in front of the field a ParamError
+// names. A nil item's ParamError ("items") is returned as it is.
+func batchItemError(index int, err error) error {
+	var perr ParamError
+	if errors.As(err, &perr) && perr.Param != "items" {
+		return ParamError{Param: fmt.Sprintf("items[%d].%s", index, perr.Param)}
+	}
+	return err
+}
+
 func (p *IdentifyPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	if p == nil {
 		return nil, ParamError{Param: "items"}
+	}
+	if err := p.validate(); err != nil {
+		return nil, err
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
@@ -497,6 +511,9 @@ func (p *TrackPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	if p == nil {
 		return nil, ParamError{Param: "items"}
 	}
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
 	return struct {
@@ -508,6 +525,9 @@ func (p *TrackPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 func (p *PagePayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	if p == nil {
 		return nil, ParamError{Param: "items"}
+	}
+	if err := p.validate(); err != nil {
+		return nil, err
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
@@ -521,6 +541,9 @@ func (p *ScreenPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	if p == nil {
 		return nil, ParamError{Param: "items"}
 	}
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
 	return struct {
@@ -532,6 +555,9 @@ func (p *ScreenPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 func (p *GroupPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	if p == nil {
 		return nil, ParamError{Param: "items"}
+	}
+	if err := p.validate(); err != nil {
+		return nil, err
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
@@ -545,6 +571,9 @@ func (p *AliasPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	if p == nil {
 		return nil, ParamError{Param: "items"}
 	}
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
 	return struct {
@@ -553,10 +582,60 @@ func (p *AliasPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}{"alias", v}, nil
 }
 
+// The validate methods hold each call's required fields, shared by the call
+// itself and by its Batch item.
+
+func (p *IdentifyPayload) validate() error {
+	return requireIdentity(p.UserID, p.AnonymousID)
+}
+
+func (p *TrackPayload) validate() error {
+	if err := requireIdentityOrGroup(p.UserID, p.AnonymousID, p.GroupID); err != nil {
+		return err
+	}
+	if strings.TrimSpace(p.Event) == "" {
+		return ParamError{Param: "Event"}
+	}
+	return nil
+}
+
+func (p *PagePayload) validate() error {
+	return requireIdentity(p.UserID, p.AnonymousID)
+}
+
+func (p *ScreenPayload) validate() error {
+	return requireIdentity(p.UserID, p.AnonymousID)
+}
+
+func (p *GroupPayload) validate() error {
+	if strings.TrimSpace(p.GroupID) == "" {
+		return ParamError{Param: "GroupID"}
+	}
+	return nil
+}
+
+func (p *AliasPayload) validate() error {
+	if err := requireIdentity(p.UserID, p.AnonymousID); err != nil {
+		return err
+	}
+	if strings.TrimSpace(p.PreviousID) == "" {
+		return ParamError{Param: "PreviousID"}
+	}
+	return nil
+}
+
 // requireIdentity returns a ParamError when neither id is set.
 func requireIdentity(userID, anonymousID string) error {
 	if strings.TrimSpace(userID) == "" && strings.TrimSpace(anonymousID) == "" {
 		return ParamError{Param: "UserID or AnonymousID"}
+	}
+	return nil
+}
+
+// requireIdentityOrGroup returns a ParamError when none of the ids is set.
+func requireIdentityOrGroup(userID, anonymousID, groupID string) error {
+	if strings.TrimSpace(userID) == "" && strings.TrimSpace(anonymousID) == "" && strings.TrimSpace(groupID) == "" {
+		return ParamError{Param: "UserID, AnonymousID or GroupID"}
 	}
 	return nil
 }

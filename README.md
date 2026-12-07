@@ -1483,7 +1483,7 @@ if err := cdp.Batch(ctx,
 }
 ```
 
-`Page` and `Screen` record page and screen views. Every call needs a `UserID` or an `AnonymousID` (`Alias` needs `UserID` and `PreviousID`), `Track` needs an `Event` and `Group` a `GroupID`; a missing one returns a `ParamError` without sending anything. Each call, and each item in a batch, gets a random `MessageID`, the current `Timestamp` and `Context.Library` when you leave them unset; set them in the embedded `PipelinesCommon` to override them, for example to backfill with a past `Timestamp`.
+`Page` and `Screen` record page and screen views. `Identify`, `Page` and `Screen` need a `UserID` or an `AnonymousID`; `Track` needs an `Event` and a `UserID`, `AnonymousID` or `GroupID`; `Group` needs only a `GroupID`; `Alias` needs a `PreviousID` and a `UserID` or an `AnonymousID`. A missing one returns a `ParamError` without sending anything, and so does a batch item that misses what its own call needs, with the item's index in `Param` (like `items[2].GroupID`). Each call, and each item in a batch, gets a random `MessageID`, the current `Timestamp` and `Context.Library` when you leave them unset; set them in the embedded `PipelinesCommon` to override them, for example to backfill with a past `Timestamp`.
 
 `NewPipelinesClient` takes `WithRegion`, `WithHTTPClient`, `WithUserAgent` and `WithURL` (the host, without `/v1`; it must start with `https://` with an API key), plus two options of its own: `WithPipelinesStrictMode` sends `X-Strict-Mode: 1`, so the API answers a bad call with an error status instead of accepting and dropping it, and `WithPipelinesDefaultContext` sets `Context` fields merged under every call's, the call's own fields winning. A non-2xx answer comes back as a `*customerio.CustomerIOError`.
 
