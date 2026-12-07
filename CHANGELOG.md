@@ -2,6 +2,13 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.20.0](https://github.com/customerio/go-customerio/compare/v3.19.0...v3.20.0) (2026-12-07)
+
+
+### Features
+
+* **pipelines:** add pipelines client ([#135](https://github.com/customerio/go-customerio/issues/135)) ([2a8cdc6](https://github.com/customerio/go-customerio/commit/2a8cdc6abdaade815d7aeeb1dd5809738eff4076))
+
 ## [3.19.0](https://github.com/customerio/go-customerio/compare/v3.18.0...v3.19.0) (2026-12-07)
 
 
