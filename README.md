@@ -981,6 +981,34 @@ for _, message := range messages.Messages {
 
 `GetCampaignActionMetrics` reads the same metrics for one action; pass a translated message's `MultiLanguageBranchActionID` to get its totals plus a breakdown per language in `LanguageVariants`. Set `Version: "2"` with `Start`, `End` and `Res` on both metrics calls; without `Version`, the API reports on its older version 1 window, by day in Eastern time. `GetCampaignMetricsLinks` and `GetCampaignActionMetricsLinks` return the clicks per tracked link and take the same `LinkMetricsOptions` as the broadcast and transactional link metrics. `GetCampaignJourneyMetrics` needs all of `start`, `end` and the resolution. `GetCampaignMessages` returns the same page as `ListMessages`; `Drafts: true` lists drafts instead of sent messages.
 
+### Updating a campaign action
+
+Use `(c *customerio.APIClient).UpdateCampaignAction` to change a campaign's message or webhook, and `UpdateCampaignActionLanguage` to change one of its translations. They take the same `UpdateBroadcastActionRequest` as the broadcast action updates and change only the fields you set; fields left nil are not sent. Find the action IDs with `GetCampaignActions`.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+subject := "Welcome aboard"
+action, err := client.UpdateCampaignAction(context.Background(), 5, 96, &customerio.UpdateBroadcastActionRequest{
+  Subject: &subject,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(action.Subject)
+
+// The French translation of the same message.
+subjectFR := "Bienvenue"
+_, err = client.UpdateCampaignActionLanguage(context.Background(), 5, 96, "fr", &customerio.UpdateBroadcastActionRequest{
+  Subject: &subjectFR,
+})
+if err != nil {
+  // handle error
+}
+```
+
+Messages the campaign sends after the change use the new content. Content made in Design Studio can't be changed this way, except an SMS through `UpdateCampaignAction`.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:

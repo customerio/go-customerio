@@ -12,9 +12,11 @@ type BroadcastActionHeader struct {
 }
 
 // UpdateBroadcastActionRequest holds the changes to make with
-// UpdateBroadcastAction or UpdateBroadcastActionLanguage. Only the fields you
-// set change; fields left nil are not sent and keep their current values.
-// Set only the fields that apply to the action's type.
+// UpdateBroadcastAction or UpdateBroadcastActionLanguage, and with
+// UpdateCampaignAction or UpdateCampaignActionLanguage for a campaign's
+// actions. Only the fields you set change; fields left nil are not sent and
+// keep their current values. Set only the fields that apply to the action's
+// type.
 type UpdateBroadcastActionRequest struct {
 	// Body is the message body, or the webhook payload. For an SMS it can't be
 	// empty.
