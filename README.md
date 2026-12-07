@@ -668,6 +668,45 @@ if err != nil {
 
 The change is applied in the background, so `GetCustomerOptouts` may not show it right away.
 
+## Reading segments
+
+The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+segments, err := client.ListSegments(context.Background())
+if err != nil {
+  // handle error
+}
+
+for _, segment := range segments {
+  count, err := client.GetSegmentCustomerCount(context.Background(), segment.ID)
+  if err != nil {
+    // handle error
+  }
+  fmt.Println(segment.Name, segment.State, count)
+}
+
+// The people in segment 7, 1000 at a time.
+opts := customerio.SegmentMembershipOptions{Limit: 1000}
+for {
+  page, err := client.GetSegmentMembership(context.Background(), 7, opts)
+  if err != nil {
+    // handle error
+  }
+  for _, person := range page.Identifiers {
+    fmt.Println(person.CioID)
+  }
+  if page.Next == "" {
+    break
+  }
+  opts.Start = page.Next
+}
+```
+
+`GetSegment` reads one segment, and `GetSegmentUsedBy` lists the campaigns and newsletters that use it. A segment whose `State` is `"build"` is still being calculated, so its count and members may change.
+
 ## Context Support
 There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
 ```go
