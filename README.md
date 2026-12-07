@@ -1270,6 +1270,33 @@ fmt.Println(page.Meta.Pagination.Total)
 
 `ListAssets` and `ListAssetFolders` read a page of files or folders: everything with the zero `AssetListOptions`, or what is in `ParentFolderID` and its subfolders (only its direct children with `DirectDescendantsOnly`), a `Page` at a time. `GetAsset` and `GetAssetFolder` read one. `UpdateAsset` and `UpdateAssetFolder` rename a file or folder, or move it with `ParentFolderID` (a pointer to 0 moves it to the root level); the content of a file can't be changed. `DeleteAsset` deletes a file that isn't in use, and `DeleteAssetFolder` an empty folder.
 
+## Reading sender identities
+
+The `APIClient` reads senders (who your messages are "from") through the App API. `ListSenderIdentities` reads them a page at a time:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+// Every sender that isn't hidden, newest first, 50 at a time.
+hidden := false
+opts := customerio.ListSenderIdentitiesOptions{Limit: 50, Sort: "desc", Hidden: &hidden}
+for {
+  page, err := client.ListSenderIdentities(context.Background(), opts)
+  if err != nil {
+    // handle error
+  }
+  if len(page.SenderIdentities) == 0 {
+    break
+  }
+  for _, sender := range page.SenderIdentities {
+    fmt.Println(sender.ID, sender.Address, sender.TemplateType)
+  }
+  opts.Start = page.Next
+}
+```
+
+`Hidden` filters on whether a sender is hidden: a pointer to `true` returns only hidden senders, a pointer to `false` only the others, and nil returns both. `GetSenderIdentity` reads one sender, and `GetSenderIdentityUsedBy` lists the campaign messages and the one-time send content IDs that use it; it answers 404 for a sender that no campaign or one-time send message uses.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
