@@ -338,7 +338,7 @@ func (c *APIClient) doBroadcastRequest(ctx context.Context, requestPath string, 
 // is a *CustomerIOError. A nil out is for calls that answer without a body,
 // such as a 204: any 2xx succeeds and the body is not read.
 func (c *APIClient) sendBroadcastRequest(ctx context.Context, verb, requestPath string, payload, out any) error {
-	body, err := c.broadcastResponseBody(ctx, verb, requestPath, payload, out == nil)
+	body, err := c.broadcastResponseBody(ctx, verb, requestPath, payload, out == nil, 0)
 	if err != nil || out == nil {
 		return err
 	}
@@ -348,9 +348,10 @@ func (c *APIClient) sendBroadcastRequest(ctx context.Context, verb, requestPath 
 // broadcastResponseBody sends a broadcast call with the given verb and JSON
 // payload (nil for none) and returns the body of a 200 answer, or of any 2xx
 // answer when any2xx is set. Any other status is a *CustomerIOError. It is for
-// calls whose body isn't a single JSON document.
-func (c *APIClient) broadcastResponseBody(ctx context.Context, verb, requestPath string, payload any, any2xx bool) ([]byte, error) {
-	body, statusCode, err := c.doRequest(ctx, verb, requestPath, payload)
+// calls whose body isn't a single JSON document, or can be larger than 1 MiB:
+// maxBody is doHTTPMax's bound on the body, 0 for doRequest's.
+func (c *APIClient) broadcastResponseBody(ctx context.Context, verb, requestPath string, payload any, any2xx bool, maxBody int64) ([]byte, error) {
+	body, statusCode, err := c.doRequestMax(ctx, verb, requestPath, payload, maxBody)
 	if err != nil {
 		return nil, err
 	}

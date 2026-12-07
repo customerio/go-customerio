@@ -40,7 +40,12 @@ func NewAPIClient(key string, opts ...Option) *APIClient {
 }
 
 func (c *APIClient) doRequest(ctx context.Context, verb, requestPath string, body any) ([]byte, int, error) {
-	return doHTTP(ctx, c.Client, verb, c.URL+requestPath, c.UserAgent, body, func(req *http.Request) {
+	return c.doRequestMax(ctx, verb, requestPath, body, 0)
+}
+
+// doRequestMax is doRequest with doHTTPMax's bound on the response body.
+func (c *APIClient) doRequestMax(ctx context.Context, verb, requestPath string, body any, maxBody int64) ([]byte, int, error) {
+	return doHTTPMax(ctx, c.Client, verb, c.URL+requestPath, c.UserAgent, body, func(req *http.Request) {
 		req.Header.Set("Authorization", "Bearer "+c.Key)
-	})
+	}, maxBody)
 }

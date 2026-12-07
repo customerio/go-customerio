@@ -234,12 +234,20 @@ func (c *APIClient) GetCollection(ctx context.Context, collectionID int) (*Colle
 	return &resp.Collection, nil
 }
 
+// maxCollectionContentBody bounds the body GetCollectionContent reads. A whole
+// collection can be far larger than the 1 MiB the other calls read, and a page
+// can hold up to 4 MB of rows. A larger body is an error, never cut short.
+const maxCollectionContentBody = 32 << 20
+
 // GetCollectionContent reads a collection's rows by sending a GET to
 // /v1/collections/{id}/content.
 //
 // With Keys set it reads those rows, and with Limit or Cursor set it reads a
 // page; pass the returned NextCursor as opts.Cursor to read the next page.
-// The API answers both with a JSON object holding the rows.
+// The API answers both with a JSON object holding the rows. With Keys set the
+// API ignores Cursor and Limit. Each key is sent as its own keys parameter,
+// and the API splits a lone key on commas, so a key holding a comma is read
+// as one key only when more than one key is set.
 //
 // With the zero opts it reads the whole collection, which the API returns as
 // JSON Lines, one row per line, rather than as one JSON document.
@@ -247,6 +255,9 @@ func (c *APIClient) GetCollection(ctx context.Context, collectionID int) (*Colle
 // same shape as a page, with an empty NextCursor; an empty collection gives
 // no rows. The API answers 400 when a collection is too large to read whole:
 // page through it instead.
+//
+// A response body larger than 32 MiB returns an error rather than the rows
+// that fit.
 //
 // An empty string in opts.Keys returns a ParamError without sending a
 // request.
@@ -262,18 +273,18 @@ func (c *APIClient) GetCollectionContent(ctx context.Context, collectionID int, 
 
 	q := opts.values()
 	requestPath := withQuery(formatPath("/v1/collections/%d/content", collectionID), q)
+	body, err := c.broadcastResponseBody(ctx, "GET", requestPath, nil, false, maxCollectionContentBody)
+	if err != nil {
+		return nil, err
+	}
 	if len(q) > 0 {
 		var resp CollectionRows
-		if err := c.doBroadcastRequest(ctx, requestPath, &resp); err != nil {
+		if err := json.Unmarshal(body, &resp); err != nil {
 			return nil, err
 		}
 		return &resp, nil
 	}
 
-	body, err := c.broadcastResponseBody(ctx, "GET", requestPath, nil, false)
-	if err != nil {
-		return nil, err
-	}
 	rows, err := decodeCollectionRows(body)
 	if err != nil {
 		return nil, err

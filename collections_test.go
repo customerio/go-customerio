@@ -2,9 +2,11 @@ package customerio_test
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -194,6 +196,109 @@ func TestGetCollectionContentPage(t *testing.T) {
 	want := &customerio.CollectionRows{Rows: []map[string]any{{"sku": "A-101"}, {"sku": "A-102"}}, NextCursor: "MS40NTg"}
 	if !reflect.DeepEqual(rows, want) {
 		t.Errorf("want %#v got %#v", want, rows)
+	}
+}
+
+// largeCollectionRow returns row i of a large collection as one JSON object
+// of exactly 1023 bytes, so a row and its newline take 1 KiB.
+func largeCollectionRow(i int) string {
+	head := fmt.Sprintf(`{"sku":"A-%06d","pad":"`, i)
+	return head + strings.Repeat("x", 1023-len(head)-2) + `"}`
+}
+
+// largeCollectionLines returns n rows as JSON Lines, n KiB in all.
+func largeCollectionLines(n int) string {
+	var b strings.Builder
+	for i := 0; i < n; i++ {
+		b.WriteString(largeCollectionRow(i))
+		b.WriteByte('\n')
+	}
+	return b.String()
+}
+
+// largeCollectionPage returns n rows as the JSON object of a page or a read
+// by key, with the cursor after the rows.
+func largeCollectionPage(n int, cursor string) string {
+	rows := make([]string, n)
+	for i := range rows {
+		rows[i] = largeCollectionRow(i)
+	}
+	return `{"rows":[` + strings.Join(rows, ",") + `],"next_cursor":"` + cursor + `"}`
+}
+
+func checkLargeCollectionRows(t *testing.T, rows *customerio.CollectionRows, n int, cursor string) {
+	t.Helper()
+	if len(rows.Rows) != n {
+		t.Fatalf("want %d rows, got %d", n, len(rows.Rows))
+	}
+	for _, i := range []int{0, n / 2, n - 1} {
+		if want := fmt.Sprintf("A-%06d", i); rows.Rows[i]["sku"] != want {
+			t.Errorf("row %d: want sku %q, got %v", i, want, rows.Rows[i]["sku"])
+		}
+	}
+	if rows.NextCursor != cursor {
+		t.Errorf("want NextCursor %q, got %q", cursor, rows.NextCursor)
+	}
+}
+
+// A whole collection read can be far larger than 1 MiB; every row comes back.
+func TestGetCollectionContentWholeLargerThan1MiB(t *testing.T) {
+	const n = 3 << 10 // 3 MiB of rows
+	api, srv := broadcastReadServer(t, http.StatusOK, largeCollectionLines(n), nil)
+	defer srv.Close()
+
+	rows, err := api.GetCollectionContent(context.Background(), 12, customerio.CollectionContentOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkLargeCollectionRows(t, rows, n, "")
+}
+
+// A page, or a read by key, can hold up to 4 MB of rows.
+func TestGetCollectionContentObjectLargerThan1MiB(t *testing.T) {
+	const n = 3 << 10
+	for name, tc := range map[string]struct {
+		opts   customerio.CollectionContentOptions
+		cursor string
+	}{
+		"page":   {opts: customerio.CollectionContentOptions{Limit: 1000}, cursor: "MS40NTg"},
+		"by key": {opts: customerio.CollectionContentOptions{Keys: []string{"A-000000", "A-000001"}}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			api, srv := broadcastReadServer(t, http.StatusOK, largeCollectionPage(n, tc.cursor), nil)
+			defer srv.Close()
+
+			rows, err := api.GetCollectionContent(context.Background(), 12, tc.opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			checkLargeCollectionRows(t, rows, n, tc.cursor)
+		})
+	}
+}
+
+// A body past the read bound is an error, never the rows that fit.
+func TestGetCollectionContentTooLarge(t *testing.T) {
+	const n = 33 << 10 // 33 MiB of rows, past the 32 MiB bound
+	for name, tc := range map[string]struct {
+		body string
+		opts customerio.CollectionContentOptions
+	}{
+		"whole": {body: largeCollectionLines(n)},
+		"page":  {body: largeCollectionPage(n, "MS40NTg"), opts: customerio.CollectionContentOptions{Limit: 1000}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			api, srv := broadcastReadServer(t, http.StatusOK, tc.body, nil)
+			defer srv.Close()
+
+			rows, err := api.GetCollectionContent(context.Background(), 12, tc.opts)
+			if err == nil {
+				t.Fatalf("expected an error, got %d rows", len(rows.Rows))
+			}
+			if rows != nil {
+				t.Errorf("expected nil rows, got %d rows", len(rows.Rows))
+			}
+		})
 	}
 }
 

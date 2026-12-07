@@ -1149,7 +1149,7 @@ if err := client.DeleteNewsletter(context.Background(), newsletter.ID); err != n
 
 ## Reading collections
 
-The `APIClient` reads collections through the App API. `ListCollections` lists them and `GetCollection` reads one, without its rows. `GetCollectionContent` reads the rows: all of them with the zero `CollectionContentOptions`, the rows with the given `Keys` (the collection needs a key field), or a page with `Limit` and `Cursor`. Each row is a `map[string]any`.
+The `APIClient` reads collections through the App API. `ListCollections` lists them and `GetCollection` reads one, without its rows. `GetCollectionContent` reads the rows: all of them with the zero `CollectionContentOptions`, the rows with the given `Keys` (the collection needs a key field), or a page with `Limit` and `Cursor`. With `Keys` set the API ignores `Limit` and `Cursor`. Each key goes as its own `keys` parameter and the API splits a lone key on commas, so a key holding a comma is read as one key only when more than one key is set. Each row is a `map[string]any`.
 
 ```go
 client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
