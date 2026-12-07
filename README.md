@@ -1009,6 +1009,62 @@ if err != nil {
 
 Messages the campaign sends after the change use the new content. Content made in Design Studio can't be changed this way, except an SMS through `UpdateCampaignAction`.
 
+## Reading one-time sends
+
+The `APIClient` reads one-time sends (called newsletters in the API) through the App API. `ListNewsletters` pages through them and `GetNewsletter` reads one; `GetNewsletterContents` lists a one-time send's content variants (one per language, or per message in an A/B test), `GetNewsletterContent` reads one by its content ID, and `GetNewsletterLanguage` reads the variant in one language, such as `"fr"`, or in the default language when the language is empty:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+// Newest first, 100 at a time; an empty page is the end.
+opts := customerio.ListNewslettersOptions{Limit: 100, Sort: "desc"}
+for {
+  page, err := client.ListNewsletters(context.Background(), opts)
+  if err != nil {
+    // handle error
+  }
+  if len(page.Newsletters) == 0 {
+    break
+  }
+  for _, newsletter := range page.Newsletters {
+    fmt.Println(newsletter.ID, newsletter.Name, newsletter.SendState)
+  }
+  opts.Start = page.Next
+}
+
+contents, err := client.GetNewsletterContents(context.Background(), 128275)
+if err != nil {
+  // handle error
+}
+for _, content := range contents {
+  fmt.Println(content.ID, content.Language, content.Subject)
+}
+
+// Daily counts for the last week.
+report, err := client.GetNewsletterMetrics(context.Background(), 128275, customerio.NewsletterMetricsOptions{
+  Period: customerio.MetricsPeriodDays,
+  Steps:  7,
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(report.Series["sent"], report.Series["opened"])
+
+// Opened messages, 100 at a time.
+messages, err := client.GetNewsletterMessages(context.Background(), 128275, customerio.NewsletterMessagesOptions{
+  Metric: "opened",
+  Limit:  100,
+})
+if err != nil {
+  // handle error
+}
+for _, message := range messages.Messages {
+  fmt.Println(message.ID, message.Recipient)
+}
+```
+
+`GetNewsletterContentMetrics` reads the same metrics for one content variant. `GetNewsletterMetricsLinks` returns the clicks per tracked link and takes the same `LinkMetricsOptions` as the broadcast and campaign link metrics; `GetNewsletterContentMetricsLinks` does the same for one variant and takes `Period` and `Steps`. `GetNewsletterMessages` returns the same page as `ListMessages`. `GetNewsletterLanguage` answers 400 when the one-time send has no variant in that language.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
