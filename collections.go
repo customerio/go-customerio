@@ -257,7 +257,8 @@ const maxCollectionContentBody = 32 << 20
 // page through it instead.
 //
 // A response body larger than 32 MiB returns an error rather than the rows
-// that fit.
+// that fit. A workspace can allow collections larger than that, so read a
+// very large collection a page at a time (set Limit) rather than whole.
 //
 // An empty string in opts.Keys returns a ParamError without sending a
 // request.

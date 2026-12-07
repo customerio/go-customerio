@@ -1188,7 +1188,7 @@ for {
 }
 ```
 
-With the zero options the API returns the whole collection as JSON Lines, one row per line; `GetCollectionContent` decodes every line into `Rows`, and an empty collection gives no rows. A collection too large to read whole answers 400, so page through it instead.
+With the zero options the API returns the whole collection as JSON Lines, one row per line; `GetCollectionContent` decodes every line into `Rows`, and an empty collection gives no rows. A collection too large to read whole answers 400, and a whole read over 32 MiB returns an error, so page through a very large collection instead.
 
 `GetCollectionWrite` reads the status of a write you submitted, by the ID the write returned. `GetCollectionSync` reads a collection's sync from a collection source and `GetCollectionSyncRejects` pages through the rows it couldn't load; both answer 404 when the collection has no sync. `ListCollectionSources` lists the cloud storage buckets connected as sources and `GetCollectionSource` reads one; the API never returns a source's credentials.
 
