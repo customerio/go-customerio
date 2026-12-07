@@ -1104,6 +1104,49 @@ if err := client.DeleteNewsletterLanguage(context.Background(), 128275, "fr"); e
 
 Content made with the drag-and-drop editor, Design Studio emails, and in-app or inbox message content can't be changed this way.
 
+### Creating, sending and scheduling one-time sends
+
+`CreateNewsletter` creates a one-time send from a `CreateNewsletterRequest`: a `Name`, a channel `Type`, an audience (`Recipients`, a filter over segments and attributes, or `RecipientFileURL`, not both) and the content the channel needs. Without `SendNow` or `ScheduledAt` it is created as a draft. `SendNewsletter` sends a draft now and `ScheduleNewsletter` sends it later; both deliver to the whole audience, real people included, so try them in a test workspace first. `DeleteNewsletter` deletes a one-time send with its content, settings and metrics.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+newsletter, err := client.CreateNewsletter(context.Background(), &customerio.CreateNewsletterRequest{
+  Name: "Weekly update",
+  Type: "email",
+  // Segment conditions sit in an "or" array inside one outer "and" array.
+  Recipients: map[string]any{
+    "and": []any{map[string]any{"or": []any{map[string]any{"segment": map[string]any{"id": 7}}}}},
+  },
+  Subject: "This week",
+  Body:    "<p>Here's what's new.</p>",
+})
+if err != nil {
+  // handle error
+}
+
+// Sends to everyone in segment 7 in an hour.
+scheduled, err := client.ScheduleNewsletter(context.Background(), newsletter.ID, &customerio.ScheduleNewsletterRequest{
+  ScheduledAt: time.Now().Add(time.Hour).Unix(),
+  Timezone:    "America/New_York",
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(scheduled.SendState) // scheduled
+
+// A ScheduledAt of 0 deschedules it.
+if _, err := client.ScheduleNewsletter(context.Background(), newsletter.ID, &customerio.ScheduleNewsletterRequest{ScheduledAt: 0}); err != nil {
+  // handle error
+}
+
+if err := client.DeleteNewsletter(context.Background(), newsletter.ID); err != nil {
+  // handle error
+}
+```
+
+`ScheduledAt` is always sent, so the zero value deschedules; any other value needs a `Timezone`. `SendNewsletter` takes an optional `SendNewsletterRequest` (a send window and a rate limit) or nil, and answers 400 when the one-time send was already sent.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
