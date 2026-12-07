@@ -776,6 +776,42 @@ fmt.Println(archived.Recipient, archived.Subject)
 
 Every option is optional. Set at most one of `CampaignID`, `NewsletterID` and `ActionID`, `Drafts: true` lists drafts instead of sent messages, and `GetTrackedResponses: true` adds in-app survey responses. Pages hold 50 deliveries by default and up to 1000 with `Limit`. Without `StartTS` and `EndTS` the list covers the last 6 months. `GetArchivedMessage` is limited to 100 requests a day.
 
+### Managing snippets
+
+Snippets are pieces of reusable content, like a common footer for your emails. `ListSnippets` lists them, `CreateSnippet` creates one, `UpdateSnippet` creates or updates the snippet with that name, and `DeleteSnippet` deletes one by name:
+
+```go
+snippets, err := client.ListSnippets(context.Background())
+if err != nil {
+  // handle error
+}
+for _, snippet := range snippets {
+  fmt.Println(snippet.Name, snippet.UpdatedAt)
+}
+
+snippet, err := client.CreateSnippet(context.Background(), &customerio.SnippetRequest{
+  Name:  "footer",
+  Value: "<p>Thanks for reading, {{ customer.first_name }}</p>",
+})
+if err != nil {
+  // handle error
+}
+
+_, err = client.UpdateSnippet(context.Background(), &customerio.SnippetRequest{
+  Name:  snippet.Name,
+  Value: "<p>Thanks for reading</p>",
+})
+if err != nil {
+  // handle error
+}
+
+if err := client.DeleteSnippet(context.Background(), snippet.Name); err != nil {
+  // handle error
+}
+```
+
+A snippet's `Name` is unique in the workspace, and its `Value` is plain text or Liquid; both are required, and the API trims leading and trailing whitespace from them. `CreateSnippet` fails with a 422 when a snippet with that name already exists. Only a snippet that is not in use can be deleted: the API answers 400 for one that is.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
