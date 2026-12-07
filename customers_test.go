@@ -93,6 +93,12 @@ func TestCustomerCallsRejectInvalidParams(t *testing.T) {
 	checkParamError(t, err, "filter")
 	_, err = api.GetCustomersAttributes(ctx, nil, customerio.CustomerLookupOptions{})
 	checkParamError(t, err, "customerIDs")
+	err = api.UpdateCustomerOptouts(ctx, "", []customerio.CustomerOptoutUpdate{{From: "+15551234567", Optout: true}})
+	checkParamError(t, err, "customerID")
+	err = api.UpdateCustomerOptouts(ctx, "42", nil)
+	checkParamError(t, err, "optouts")
+	err = api.UpdateCustomerOptouts(ctx, "42", []customerio.CustomerOptoutUpdate{})
+	checkParamError(t, err, "optouts")
 }
 
 func TestGetCustomersByEmail(t *testing.T) {
@@ -392,6 +398,40 @@ func TestGetCustomerOptouts(t *testing.T) {
 	}
 	if !reflect.DeepEqual(optouts, want) {
 		t.Errorf("unexpected optouts: %#v", optouts)
+	}
+}
+
+func TestUpdateCustomerOptouts(t *testing.T) {
+	api, srv := importServer(t, http.StatusNoContent, "", func(req *http.Request, body []byte) {
+		expectBroadcastPut(t, req, "/v1/customers/a%2Fb/optouts")
+		// An empty Channel is left out; Optout false is sent.
+		want := `{"optouts":[{"from":"+15551234567","optout":true},{"from":"+15559876543","optout":false,"channel":"whatsapp"}]}`
+		if string(body) != want {
+			t.Errorf("unexpected body %s", body)
+		}
+	})
+	defer srv.Close()
+
+	err := api.UpdateCustomerOptouts(context.Background(), "a/b", []customerio.CustomerOptoutUpdate{
+		{From: "+15551234567", Optout: true},
+		{From: "+15559876543", Optout: false, Channel: "whatsapp"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdateCustomerOptoutsError(t *testing.T) {
+	api, srv := importServer(t, http.StatusBadRequest, `{"meta":{"error":"invalid optout channel"}}`, nil)
+	defer srv.Close()
+
+	err := api.UpdateCustomerOptouts(context.Background(), "42", []customerio.CustomerOptoutUpdate{{From: "+15551234567", Optout: true, Channel: "fax"}})
+	cioErr, ok := err.(*customerio.CustomerIOError)
+	if !ok {
+		t.Fatalf("expected *CustomerIOError, got %T", err)
+	}
+	if cioErr.StatusCode() != http.StatusBadRequest {
+		t.Errorf("expected status %d, got %d", http.StatusBadRequest, cioErr.StatusCode())
 	}
 }
 
