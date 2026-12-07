@@ -713,6 +713,36 @@ if err != nil {
 
 The change is applied in the background, so `GetCustomerOptouts` may not show it right away.
 
+### Listing activities
+
+`ListActivities` lists the activities across the workspace, like its activity log, newest first. It returns the same page as `GetCustomerActivities`:
+
+```go
+// "purchase" events, 100 at a time.
+opts := customerio.ListActivitiesOptions{Type: "event", Name: "purchase", Limit: 100}
+for {
+  page, err := client.ListActivities(context.Background(), opts)
+  if err != nil {
+    // handle error
+  }
+  for _, activity := range page.Activities {
+    fmt.Println(activity.Type, activity.Timestamp)
+  }
+  if page.Next == "" {
+    break
+  }
+  opts.Start = page.Next
+}
+
+// One person's activities, looked up by email.
+page, err := client.ListActivities(context.Background(), customerio.ListActivitiesOptions{
+  CustomerID: "jane@example.com",
+  IDType:     customerio.IdentifierTypeEmail,
+})
+```
+
+Every option is optional. `Name` (an event or attribute name) works only together with `Type`, and `Deleted: true` adds the activities of people who were deleted. Pages hold 10 activities by default and up to 100 with `Limit`. Activity from the past 30 days is always there; older activity may not be.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
