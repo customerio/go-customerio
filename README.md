@@ -850,6 +850,70 @@ if err := client.DeleteReportingWebhook(context.Background(), webhook.ID); err !
 
 `Endpoint` is required when you create a webhook. Unless `Disabled` is true, a new webhook starts posting events as soon as it is created, and an enabled webhook needs at least one event. `FullResolution` posts every open and click instead of only unique ones, and `WithContent` adds the message content to `sent` events. In an `UpdateReportingWebhookRequest` every field is a pointer: only the fields you set are sent, so a field left `nil` keeps its value, and `Events` replaces the whole list.
 
+## Reading campaigns
+
+The `APIClient` reads campaigns (automations) through the App API. `ListCampaigns` lists them and `GetCampaign` reads one; `GetCampaignActions` pages through a campaign's messages and webhooks, `GetCampaignAction` reads one, and `GetCampaignActionLanguage` reads one of its translations, such as `"fr"`:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+campaigns, err := client.ListCampaigns(context.Background())
+if err != nil {
+  // handle error
+}
+campaign := campaigns[0]
+
+// Actions page like broadcast actions: 10 at a time by default, up to 100.
+opts := customerio.BroadcastActionsOptions{Limit: 100}
+for {
+  page, err := client.GetCampaignActions(context.Background(), campaign.ID, opts)
+  if err != nil {
+    // handle error
+  }
+  for _, action := range page.Actions {
+    fmt.Println(action.ID, action.Type, action.Name)
+  }
+  if page.Next == "" {
+    break
+  }
+  opts.Start = page.Next
+}
+
+// Daily counts for the first week of January, in New York time.
+report, err := client.GetCampaignMetrics(context.Background(), campaign.ID, customerio.CampaignMetricsOptions{
+  Version: "2",
+  Start:   1735707600,
+  End:     1736312400,
+  Res:     customerio.MetricsPeriodDays,
+  TZ:      "America/New_York",
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(report.Start, report.Series["sent"], report.Series["opened"])
+
+// How many journeys started each day, and how many of those converted.
+journeys, err := client.GetCampaignJourneyMetrics(context.Background(), campaign.ID, 1735707600, 1736312400, customerio.MetricsPeriodDays)
+if err != nil {
+  // handle error
+}
+fmt.Println(journeys.Started, journeys.Converted)
+
+// Sent emails, 100 at a time.
+messages, err := client.GetCampaignMessages(context.Background(), campaign.ID, customerio.CampaignMessagesOptions{
+  Type:  "email",
+  Limit: 100,
+})
+if err != nil {
+  // handle error
+}
+for _, message := range messages.Messages {
+  fmt.Println(message.ID, message.Recipient)
+}
+```
+
+`GetCampaignActionMetrics` reads the same metrics for one action; pass a translated message's `MultiLanguageBranchActionID` to get its totals plus a breakdown per language in `LanguageVariants`. Set `Version: "2"` with `Start`, `End` and `Res` on both metrics calls; without `Version`, the API reports on its older version 1 window, by day in Eastern time. `GetCampaignMetricsLinks` and `GetCampaignActionMetricsLinks` return the clicks per tracked link and take the same `LinkMetricsOptions` as the broadcast and transactional link metrics. `GetCampaignJourneyMetrics` needs all of `start`, `end` and the resolution. `GetCampaignMessages` returns the same page as `ListMessages`; `Drafts: true` lists drafts instead of sent messages.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
