@@ -14,7 +14,7 @@ type CreateNewsletterRequest struct {
 	// Name is the required name of the one-time send.
 	Name string `json:"name"`
 	// Type is the channel: "email", "twilio" (SMS), "push", "web_push",
-	// "in_app", "webhook" or "inbox". The reference requires it.
+	// "in_app", "webhook" or "inbox". It defaults to "email" when empty.
 	Type string `json:"type,omitempty"`
 
 	// Recipients is the audience, a filter over segment and attribute
