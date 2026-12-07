@@ -1,3 +1,3 @@
 package customerio
 
-const Version = "3.14.0"
+const Version = "3.18.0" // x-release-please-version
