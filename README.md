@@ -1418,6 +1418,24 @@ err = client.BatchUpdateAttributes(ctx, []customerio.DataIndexAttribute{
 
 These calls only describe your data: set attributes and send events with the Track or Pipelines API. A new attribute or event shows in the data index once a person has it.
 
+## Listing the workspaces in your account
+
+`ListWorkspaces` returns every workspace in your account, not only the one your key belongs to, with its usage:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+workspaces, err := client.ListWorkspaces(context.Background())
+if err != nil {
+  // handle error
+}
+for _, w := range workspaces {
+  fmt.Println(w.ID, w.Name, w.MessagesSent, w.People)
+}
+```
+
+`MessagesSent` and `BillableMessagesSent` count the current billing period; `People`, `ObjectTypes` and `Objects` are current counts that update roughly every hour. Customer.io caches the counts, so they may be up to two hours old.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
