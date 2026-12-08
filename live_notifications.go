@@ -1,0 +1,272 @@
+package customerio
+
+import (
+	"context"
+)
+
+// LiveNotificationIdentifiers identifies the person to start a live
+// notification for. Set exactly one field; empty fields are not sent. The
+// person must already exist: anonymous profiles can't be targeted.
+type LiveNotificationIdentifiers struct {
+	// ID is the person's id attribute.
+	ID string `json:"id,omitempty"`
+	// Email is the person's email address.
+	Email string `json:"email,omitempty"`
+	// Phone is the person's phone number.
+	Phone string `json:"phone,omitempty"`
+	// Internal is the person's cio_id without the "cio_" prefix. The API
+	// answers 400 for a prefixed value.
+	Internal string `json:"internal,omitempty"`
+}
+
+func (i LiveNotificationIdentifiers) empty() bool {
+	return i.ID == "" && i.Email == "" && i.Phone == "" && i.Internal == ""
+}
+
+// LiveNotificationAlert is the alert shown with a live notification start,
+// update or end.
+type LiveNotificationAlert struct {
+	// Title is the alert title.
+	Title string `json:"title"`
+	// Body is the alert body.
+	Body string `json:"body"`
+	// Sound is the sound to play. Empty is not sent.
+	Sound string `json:"sound,omitempty"`
+}
+
+// LiveNotificationPushPayload is the push sent with a live notification
+// start, update or end.
+type LiveNotificationPushPayload struct {
+	// Alert is the alert to show. When set, it needs both a Title and a
+	// Body. Nil is not sent.
+	Alert *LiveNotificationAlert `json:"alert,omitempty"`
+}
+
+// StartLiveNotificationRequest is the activity StartLiveNotification starts.
+// Identifiers, NotificationType, Attributes and ContentState are required.
+// Empty optional fields are not sent.
+type StartLiveNotificationRequest struct {
+	// Identifiers is the person to start the activity for. Set exactly one
+	// of its fields.
+	Identifiers LiveNotificationIdentifiers `json:"identifiers"`
+	// NotificationType is the reverse-DNS identifier of the activity type,
+	// like "io.customer.livenotifications.segments". It must match a type
+	// your app registered with the SDK.
+	NotificationType string `json:"notification_type"`
+	// Attributes holds the static fields used to create the activity, like
+	// an order number, a flight's origin and destination, or the teams in a
+	// match. It needs at least one field. On iOS they can't change after
+	// start. The shape depends on NotificationType.
+	Attributes map[string]any `json:"attributes,omitempty"`
+	// ContentState is the initial dynamic content the device renders, like
+	// the status, score or ETA. It needs at least one field. Send the
+	// complete state on every call: partial updates aren't supported. The
+	// shape depends on NotificationType; date fields are epoch seconds.
+	ContentState map[string]any `json:"content_state,omitempty"`
+	// DeviceID is the device token identifying the device to start the
+	// activity on.
+	DeviceID string `json:"device_id,omitempty"`
+	// Platform is the device platform: "ios" or "android".
+	Platform string `json:"platform,omitempty"`
+	// AppIdentifier is the app to start the activity on: a bundle ID on iOS
+	// or a package name on Android. It only matters when your workspace has
+	// multiple apps; leave it empty to target the workspace's default app. A
+	// value that doesn't match an app in your workspace fails with a 400.
+	AppIdentifier string `json:"app_identifier,omitempty"`
+	// PushPayload is the alert shown when the activity starts. It is
+	// required for iOS.
+	PushPayload *LiveNotificationPushPayload `json:"push_payload,omitempty"`
+	// DeepLink is a link to open when the person taps the activity.
+	DeepLink string `json:"deep_link,omitempty"`
+	// Expiration is when the activity expires, as a unix timestamp in
+	// seconds, no more than 6 hours in the future. Zero expires the activity
+	// 6 hours after it starts.
+	Expiration int64 `json:"expiration,omitempty"`
+}
+
+// UpdateLiveNotificationRequest is the new content UpdateLiveNotification
+// pushes to a running activity. InstanceID and ContentState are required.
+// Empty optional fields are not sent.
+type UpdateLiveNotificationRequest struct {
+	// InstanceID is the activity's instance ID, returned when you started
+	// it.
+	InstanceID string `json:"instance_id"`
+	// ContentState is the complete new content state for the activity. Send
+	// every field, not just the ones that changed: the platforms don't
+	// support partial updates. Date fields are epoch seconds.
+	ContentState map[string]any `json:"content_state,omitempty"`
+	// Attributes holds static activity fields, for renderers that need them
+	// alongside the content state. On iOS, attributes can't change after
+	// start.
+	Attributes map[string]any `json:"attributes,omitempty"`
+	// PushPayload is the alert to accompany the update. Nil sends a silent
+	// update.
+	PushPayload *LiveNotificationPushPayload `json:"push_payload,omitempty"`
+	// DeepLink is a link to open when the person taps the activity.
+	DeepLink string `json:"deep_link,omitempty"`
+}
+
+// EndLiveNotificationRequest is the activity EndLiveNotification ends.
+// InstanceID is required. Empty optional fields are not sent.
+type EndLiveNotificationRequest struct {
+	// InstanceID is the activity's instance ID, returned when you started
+	// it.
+	InstanceID string `json:"instance_id"`
+	// ContentState is the final content state to show before the activity
+	// ends. Nil keeps the last state you sent.
+	ContentState map[string]any `json:"content_state,omitempty"`
+	// Attributes holds static activity fields, for renderers that need them
+	// alongside the content state.
+	Attributes map[string]any `json:"attributes,omitempty"`
+	// PushPayload is the alert to accompany the end. Nil sends a silent end.
+	PushPayload *LiveNotificationPushPayload `json:"push_payload,omitempty"`
+	// DeepLink is a link to open when the person taps the activity.
+	DeepLink string `json:"deep_link,omitempty"`
+}
+
+// LiveNotificationInstance is returned by StartLiveNotification,
+// UpdateLiveNotification and EndLiveNotification.
+type LiveNotificationInstance struct {
+	// InstanceID is the activity's instance ID (a ULID). Use it to update,
+	// end, or check the status of the activity.
+	InstanceID string `json:"instance_id"`
+}
+
+// LiveNotificationDelivery is the most recent delivery for a live
+// notification.
+type LiveNotificationDelivery struct {
+	// ID is the delivery ID.
+	ID string `json:"id"`
+	// Operation is the lifecycle operation the delivery carried: "start",
+	// "update" or "end".
+	Operation string `json:"operation"`
+	// Status is the delivery's status: "queued", "sent", "failed" or
+	// "undeliverable".
+	Status string `json:"status"`
+	// Source is where the operation originated: the API or the device.
+	Source string `json:"source"`
+	// CreatedAt is when the delivery was created, as a unix timestamp in
+	// seconds.
+	CreatedAt int64 `json:"created_at"`
+}
+
+// LiveNotificationStatus is a live notification's current state, lifecycle
+// timestamps and most recent delivery. It is returned by
+// GetLiveNotification.
+type LiveNotificationStatus struct {
+	// InstanceID is the activity's instance ID.
+	InstanceID string `json:"instance_id"`
+	// NotificationType is the activity's reverse-DNS type identifier.
+	NotificationType string `json:"notification_type"`
+	// Platform is the device platform: "ios" or "android". It can be
+	// empty, as when the start named no platform.
+	Platform string `json:"platform"`
+	// State is the activity's lifecycle state: "active", "ended", "expired"
+	// or "failed".
+	State string `json:"state"`
+	// FailureReason is why the activity failed, when State is "failed". It
+	// is nil otherwise.
+	FailureReason *string `json:"failure_reason"`
+	// StartedAt is when the activity started, as a unix timestamp in
+	// seconds.
+	StartedAt int64 `json:"started_at"`
+	// EndedAt is when the activity ended, as a unix timestamp in seconds. It
+	// can be nil.
+	EndedAt *int64 `json:"ended_at"`
+	// ExpiresAt is when the activity expires, as a unix timestamp in
+	// seconds. It can be nil.
+	ExpiresAt *int64 `json:"expires_at"`
+	// LastDelivery is the most recent delivery for the activity. It is nil
+	// when there is none.
+	LastDelivery *LiveNotificationDelivery `json:"last_delivery"`
+}
+
+// StartLiveNotification starts a live notification (an iOS Live Activity or
+// an Android live notification) for a person, by sending a POST to
+// /v1/live_notifications/start. Customer.io mints an instance ID for the new
+// activity and returns it; pass it to UpdateLiveNotification,
+// EndLiveNotification and GetLiveNotification.
+//
+// On iOS this delivers a push-to-start event through APNs, so the person's
+// device must have a registered push-to-start token for the
+// NotificationType, and the request needs a PushPayload alert with a title
+// and body. Push-to-start requires iOS 17.2 or later. On Android it delivers
+// an FCM data message, which the SDK renders without your app being open.
+//
+// The activity is queued, so GetLiveNotification can answer 404 for a moment
+// after this returns. For a person who doesn't exist the API answers 404, a
+// *CustomerIOError.
+func (c *APIClient) StartLiveNotification(ctx context.Context, req *StartLiveNotificationRequest) (*LiveNotificationInstance, error) {
+	if req == nil {
+		return nil, ParamError{Param: "req"}
+	}
+	if req.Identifiers.empty() {
+		return nil, ParamError{Param: "Identifiers"}
+	}
+	if req.NotificationType == "" {
+		return nil, ParamError{Param: "NotificationType"}
+	}
+
+	var resp LiveNotificationInstance
+	if err := c.sendBroadcastRequest(ctx, "POST", "/v1/live_notifications/start", req, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// UpdateLiveNotification pushes a new content state to a running activity,
+// by sending a POST to /v1/live_notifications/update. The device re-renders
+// the activity from the state you send, so send the full content state every
+// time. An instance ID that isn't a valid ULID gets a 400, a
+// *CustomerIOError.
+func (c *APIClient) UpdateLiveNotification(ctx context.Context, req *UpdateLiveNotificationRequest) (*LiveNotificationInstance, error) {
+	if req == nil {
+		return nil, ParamError{Param: "req"}
+	}
+	if req.InstanceID == "" {
+		return nil, ParamError{Param: "InstanceID"}
+	}
+
+	var resp LiveNotificationInstance
+	if err := c.sendBroadcastRequest(ctx, "POST", "/v1/live_notifications/update", req, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// EndLiveNotification ends a running activity, optionally with a final
+// content state to show, by sending a POST to /v1/live_notifications/end. On
+// iOS, the system dismisses the activity from the Lock Screen. An instance
+// ID that isn't a valid ULID gets a 400, a *CustomerIOError.
+func (c *APIClient) EndLiveNotification(ctx context.Context, req *EndLiveNotificationRequest) (*LiveNotificationInstance, error) {
+	if req == nil {
+		return nil, ParamError{Param: "req"}
+	}
+	if req.InstanceID == "" {
+		return nil, ParamError{Param: "InstanceID"}
+	}
+
+	var resp LiveNotificationInstance
+	if err := c.sendBroadcastRequest(ctx, "POST", "/v1/live_notifications/end", req, &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
+
+// GetLiveNotification looks up a live notification's current state,
+// lifecycle timestamps and the status of its most recent delivery, by
+// sending a GET to /v1/live_notifications/{instance_id}. The API answers
+// 404, a *CustomerIOError, for an activity it can't find; a recently started
+// one may not be processed yet. An instance ID that isn't a valid ULID gets
+// a 400.
+func (c *APIClient) GetLiveNotification(ctx context.Context, instanceID string) (*LiveNotificationStatus, error) {
+	if instanceID == "" {
+		return nil, ParamError{Param: "instanceID"}
+	}
+
+	var resp LiveNotificationStatus
+	if err := c.doBroadcastRequest(ctx, formatPath("/v1/live_notifications/%s", instanceID), &resp); err != nil {
+		return nil, err
+	}
+	return &resp, nil
+}
