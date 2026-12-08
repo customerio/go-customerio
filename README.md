@@ -1330,6 +1330,24 @@ fmt.Println(token.URL)
 
 Both lists are empty when the workspace has no topics or no channel options. `GetSubscriptionCenterToken` takes the person's ID or their cio_id (without a `cio_` prefix) and answers 400 for a value that matches nobody in the workspace.
 
+## Listing Customer.io's IP addresses
+
+If a firewall, or your Custom SMTP provider's IP access settings, deny access to unknown addresses, allowlist the addresses Customer.io sends from. `ListIPAddresses` returns them as plain strings:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+addresses, err := client.ListIPAddresses(context.Background())
+if err != nil {
+  // handle error
+}
+for _, address := range addresses {
+  fmt.Println(address)
+}
+```
+
+The addresses apply to all message types and webhooks, except push notifications.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
