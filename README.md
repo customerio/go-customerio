@@ -1436,6 +1436,39 @@ for _, w := range workspaces {
 
 `MessagesSent` and `BillableMessagesSent` count the current billing period; `People`, `ObjectTypes` and `Objects` are current counts that update roughly every hour. Customer.io caches the counts, so they may be up to two hours old.
 
+## Reading audit logs
+
+`ListAuditLogs` returns the activity in the workspace your key belongs to, one page at a time and newest first. Filter it with `AuditLogsOptions`, and pass `Pagination.NextCursor` as `Cursor` to get the next page:
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+// The changes to segments in November, 100 at a time.
+opts := customerio.AuditLogsOptions{
+  ObjectType: "Segment",
+  StartTime:  time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC),
+  EndTime:    time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC),
+  Limit:      100,
+}
+for {
+  page, err := client.ListAuditLogs(context.Background(), opts)
+  if err != nil {
+    // handle error
+  }
+  for _, entry := range page.Entries {
+    fmt.Println(entry.ID, entry.Action, entry.ObjectType, entry.ObjectID, entry.UserID)
+  }
+  if page.Pagination.NextCursor == 0 {
+    break
+  }
+  opts.Cursor = page.Pagination.NextCursor
+}
+```
+
+`NextCursor` is `0` on the last page, which can still hold entries. `page.Users` holds the team members the entries name, with their email addresses. `GetAuditLog` reads one entry by ID; for an update, `ChangedFrom` and `ChangedTo` hold the fields that changed, as raw JSON. Results cover the audit log history your plan includes.
+
+`ListAccountAuditLogs` and `GetAccountAuditLog` read account-wide activity (sign-ins, team members, roles, API keys and SSO settings) the same way. They need an audit log key, which an account admin creates; other keys get a `403`.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
