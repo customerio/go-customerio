@@ -356,6 +356,15 @@ func TestPipelinesClientCalls(t *testing.T) {
 			absent: []string{"groupId", "originalTimestamp", "sentAt"},
 		},
 		{
+			name: "track with groupId only",
+			path: "/v1/track",
+			call: func(c *customerio.PipelinesClient) error {
+				return c.Track(ctx, &customerio.TrackPayload{GroupID: "acme-co", Event: "Plan Upgraded"})
+			},
+			want:   map[string]any{"groupId": "acme-co", "event": "Plan Upgraded"},
+			absent: []string{"userId", "anonymousId"},
+		},
+		{
 			name: "page",
 			path: "/v1/page",
 			call: func(c *customerio.PipelinesClient) error {
@@ -381,12 +390,31 @@ func TestPipelinesClientCalls(t *testing.T) {
 			want: map[string]any{"userId": "1", "groupId": "acme-co", "traits": map[string]any{"plan": "enterprise"}},
 		},
 		{
+			name: "group with groupId only",
+			path: "/v1/group",
+			call: func(c *customerio.PipelinesClient) error {
+				return c.Group(ctx, &customerio.GroupPayload{GroupID: "acme-co", Traits: map[string]any{"plan": "enterprise"}})
+			},
+			want:   map[string]any{"groupId": "acme-co", "traits": map[string]any{"plan": "enterprise"}},
+			absent: []string{"userId", "anonymousId"},
+		},
+		{
 			name: "alias",
 			path: "/v1/alias",
 			call: func(c *customerio.PipelinesClient) error {
 				return c.Alias(ctx, &customerio.AliasPayload{UserID: "1", PreviousID: "anon-abc-123"})
 			},
-			want: map[string]any{"userId": "1", "previousId": "anon-abc-123"},
+			want:   map[string]any{"userId": "1", "previousId": "anon-abc-123"},
+			absent: []string{"anonymousId"},
+		},
+		{
+			name: "alias with anonymousId",
+			path: "/v1/alias",
+			call: func(c *customerio.PipelinesClient) error {
+				return c.Alias(ctx, &customerio.AliasPayload{AnonymousID: "anon-1", PreviousID: "anon-abc-123"})
+			},
+			want:   map[string]any{"anonymousId": "anon-1", "previousId": "anon-abc-123"},
+			absent: []string{"userId"},
 		},
 	}
 
@@ -435,7 +463,13 @@ func TestPipelinesClientValidation(t *testing.T) {
 		{"track nil", func(c *customerio.PipelinesClient) error { return c.Track(ctx, nil) }, "payload"},
 		{"track no ids", func(c *customerio.PipelinesClient) error {
 			return c.Track(ctx, &customerio.TrackPayload{Event: "x"})
-		}, "UserID or AnonymousID"},
+		}, "UserID, AnonymousID or GroupID"},
+		{"track blank ids", func(c *customerio.PipelinesClient) error {
+			return c.Track(ctx, &customerio.TrackPayload{UserID: " ", AnonymousID: " ", GroupID: " ", Event: "x"})
+		}, "UserID, AnonymousID or GroupID"},
+		{"track group id, no event", func(c *customerio.PipelinesClient) error {
+			return c.Track(ctx, &customerio.TrackPayload{GroupID: "g"})
+		}, "Event"},
 		{"track no event", func(c *customerio.PipelinesClient) error {
 			return c.Track(ctx, &customerio.TrackPayload{UserID: "1"})
 		}, "Event"},
@@ -448,16 +482,16 @@ func TestPipelinesClientValidation(t *testing.T) {
 			return c.Screen(ctx, &customerio.ScreenPayload{Name: "x"})
 		}, "UserID or AnonymousID"},
 		{"group nil", func(c *customerio.PipelinesClient) error { return c.Group(ctx, nil) }, "payload"},
-		{"group no ids", func(c *customerio.PipelinesClient) error {
-			return c.Group(ctx, &customerio.GroupPayload{GroupID: "g"})
-		}, "UserID or AnonymousID"},
 		{"group no group id", func(c *customerio.PipelinesClient) error {
 			return c.Group(ctx, &customerio.GroupPayload{UserID: "1"})
 		}, "GroupID"},
 		{"alias nil", func(c *customerio.PipelinesClient) error { return c.Alias(ctx, nil) }, "payload"},
-		{"alias no user id", func(c *customerio.PipelinesClient) error {
+		{"alias no ids", func(c *customerio.PipelinesClient) error {
 			return c.Alias(ctx, &customerio.AliasPayload{PreviousID: "p"})
-		}, "UserID"},
+		}, "UserID or AnonymousID"},
+		{"alias anonymous id, no previous id", func(c *customerio.PipelinesClient) error {
+			return c.Alias(ctx, &customerio.AliasPayload{AnonymousID: "a"})
+		}, "PreviousID"},
 		{"alias no previous id", func(c *customerio.PipelinesClient) error {
 			return c.Alias(ctx, &customerio.AliasPayload{UserID: "1"})
 		}, "PreviousID"},
@@ -469,6 +503,33 @@ func TestPipelinesClientValidation(t *testing.T) {
 			var p *customerio.TrackPayload
 			return c.Batch(ctx, p)
 		}, "items"},
+		{"batch identify item no ids", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.TrackPayload{UserID: "1", Event: "x"}, &customerio.IdentifyPayload{Traits: map[string]any{"plan": "pro"}})
+		}, "items[1].UserID or AnonymousID"},
+		{"batch track item no ids", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.IdentifyPayload{UserID: "1"}, &customerio.GroupPayload{GroupID: "g"}, &customerio.TrackPayload{Event: "x"})
+		}, "items[2].UserID, AnonymousID or GroupID"},
+		{"batch track item no event", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.TrackPayload{GroupID: "g"})
+		}, "items[0].Event"},
+		{"batch page item no ids", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.PagePayload{Name: "x"})
+		}, "items[0].UserID or AnonymousID"},
+		{"batch screen item no ids", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.IdentifyPayload{UserID: "1"}, &customerio.ScreenPayload{Name: "x"})
+		}, "items[1].UserID or AnonymousID"},
+		{"batch group item no group id", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.IdentifyPayload{UserID: "1"}, &customerio.TrackPayload{UserID: "1", Event: "x"}, &customerio.GroupPayload{UserID: "1"})
+		}, "items[2].GroupID"},
+		{"batch alias item no ids", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.AliasPayload{PreviousID: "p"})
+		}, "items[0].UserID or AnonymousID"},
+		{"batch alias item no previous id", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.IdentifyPayload{UserID: "1"}, &customerio.AliasPayload{AnonymousID: "a"})
+		}, "items[1].PreviousID"},
+		{"batch first bad item wins", func(c *customerio.PipelinesClient) error {
+			return c.Batch(ctx, &customerio.IdentifyPayload{UserID: "1"}, &customerio.GroupPayload{}, &customerio.AliasPayload{})
+		}, "items[1].GroupID"},
 	}
 
 	for _, c := range cases {
@@ -543,6 +604,43 @@ func TestPipelinesClientBatch(t *testing.T) {
 	}
 	if batch[5].(map[string]any)["messageId"] != "msg-1" {
 		t.Errorf("expected the caller's messageId, got %v", batch[5])
+	}
+}
+
+func TestPipelinesClientBatchIdentityShapes(t *testing.T) {
+	client, seen := newTestPipelinesClient(t)
+	err := client.Batch(context.Background(),
+		&customerio.AliasPayload{AnonymousID: "anon-1", PreviousID: "anon-0"},
+		&customerio.GroupPayload{GroupID: "acme-co"},
+		&customerio.TrackPayload{GroupID: "acme-co", Event: "Plan Upgraded"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	batch, _ := onlyRequest(t, seen).body["batch"].([]any)
+	if len(batch) != 3 {
+		t.Fatalf("expected 3 items, got %d", len(batch))
+	}
+	want := []map[string]any{
+		{"type": "alias", "anonymousId": "anon-1", "previousId": "anon-0"},
+		{"type": "group", "groupId": "acme-co"},
+		{"type": "track", "groupId": "acme-co", "event": "Plan Upgraded"},
+	}
+	for i, raw := range batch {
+		item, _ := raw.(map[string]any)
+		for k, v := range want[i] {
+			if item[k] != v {
+				t.Errorf("item %d: wrong %s. got: %v, want: %v", i, k, item[k], v)
+			}
+		}
+		for _, k := range []string{"userId", "anonymousId"} {
+			if _, ok := want[i][k]; ok {
+				continue
+			}
+			if _, ok := item[k]; ok {
+				t.Errorf("item %d: expected no %s, got %v", i, k, item[k])
+			}
+		}
 	}
 }
 
