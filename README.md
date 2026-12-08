@@ -1469,6 +1469,47 @@ for {
 
 `ListAccountAuditLogs` and `GetAccountAuditLog` read account-wide activity (sign-ins, team members, roles, API keys and SSO settings) the same way. They need an audit log key, which an account admin creates; other keys get a `403`.
 
+## Live notifications
+
+Start, update and end iOS Live Activities and Android live notifications, and check their status. `StartLiveNotification` returns the instance ID the other calls take. Send the complete content state on every call: partial updates aren't supported.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+ctx := context.Background()
+
+instance, err := client.StartLiveNotification(ctx, &customerio.StartLiveNotificationRequest{
+  Identifiers:      customerio.LiveNotificationIdentifiers{ID: "5"},
+  NotificationType: "io.customer.livenotifications.segments",
+  Attributes:       map[string]any{"header": "Order 1001"},
+  ContentState:     map[string]any{"status": "Packed", "segmentsTotal": 4, "segmentsComplete": 1},
+  Platform:         "ios",
+  PushPayload: &customerio.LiveNotificationPushPayload{
+    Alert: &customerio.LiveNotificationAlert{Title: "Order 1001", Body: "Your order is packed"},
+  },
+})
+if err != nil {
+  // handle error
+}
+
+_, err = client.UpdateLiveNotification(ctx, &customerio.UpdateLiveNotificationRequest{
+  InstanceID:   instance.InstanceID,
+  ContentState: map[string]any{"status": "Out for delivery", "segmentsTotal": 4, "segmentsComplete": 3},
+})
+
+_, err = client.EndLiveNotification(ctx, &customerio.EndLiveNotificationRequest{
+  InstanceID:   instance.InstanceID,
+  ContentState: map[string]any{"status": "Delivered", "segmentsTotal": 4, "segmentsComplete": 4},
+})
+
+status, err := client.GetLiveNotification(ctx, instance.InstanceID)
+if err != nil {
+  // handle error
+}
+fmt.Println(status.State) // active, ended, expired or failed
+```
+
+Set exactly one of `ID`, `Email`, `Phone` or `Internal` (the person's cio_id without the `cio_` prefix) in `Identifiers`; the person must already exist. On iOS a start is a push-to-start (iOS 17.2 or later): the device needs a push-to-start token for the notification type, and the request needs a `PushPayload` alert with a title and body. On Android it's an FCM data message the SDK renders. Without a `PushPayload`, an update or end is silent. A recently started activity can answer `404` from `GetLiveNotification` until it's processed.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
