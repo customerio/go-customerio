@@ -2,6 +2,16 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.22.0](https://github.com/customerio/go-customerio/compare/v3.21.0...v3.22.0) (2026-12-08)
+
+
+### Features
+
+* **audit-logs:** add the audit log list and lookup calls ([#147](https://github.com/customerio/go-customerio/issues/147)) ([4c67a39](https://github.com/customerio/go-customerio/commit/4c67a3901b029fe352f4ff0d465d46ff988586b6))
+* **data-index:** add the attribute and event metadata calls ([#143](https://github.com/customerio/go-customerio/issues/143)) ([6fa77ff](https://github.com/customerio/go-customerio/commit/6fa77ffe8de8d96479c890662b40153cf326660d))
+* **live-notifications:** add the live notification start, update, end and status calls ([#148](https://github.com/customerio/go-customerio/issues/148)) ([4e86d0b](https://github.com/customerio/go-customerio/commit/4e86d0ba5acf2f7bb46663db40ee615ae83e20a4))
+* **workspaces:** add the list workspaces call ([#144](https://github.com/customerio/go-customerio/issues/144)) ([e452756](https://github.com/customerio/go-customerio/commit/e452756e611c915ea2ef2bb5c2b7bc9cb505684e))
+
 ## [3.21.0](https://github.com/customerio/go-customerio/compare/v3.20.0...v3.21.0) (2026-12-08)
 
 
