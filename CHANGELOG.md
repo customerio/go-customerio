@@ -2,6 +2,22 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.21.0](https://github.com/customerio/go-customerio/compare/v3.20.0...v3.21.0) (2026-12-08)
+
+
+### Features
+
+* **assets:** add asset file and folder calls ([#137](https://github.com/customerio/go-customerio/issues/137)) ([d1fea71](https://github.com/customerio/go-customerio/commit/d1fea7125bd825aa0dbd7648e9e45bc4004f79dd))
+* **esp:** add the email suppression calls ([#142](https://github.com/customerio/go-customerio/issues/142)) ([7a77c45](https://github.com/customerio/go-customerio/commit/7a77c450040681ec239011a2ce356630650cb237))
+* **info:** add the IP address list call ([#141](https://github.com/customerio/go-customerio/issues/141)) ([4d75df8](https://github.com/customerio/go-customerio/commit/4d75df8b6575366248da00a63561053517aaa565))
+* **sender-identities:** add sender identity calls ([#138](https://github.com/customerio/go-customerio/issues/138)) ([926dad1](https://github.com/customerio/go-customerio/commit/926dad16fa6194c5be48c2f1c9fcbe1e5ecebbca))
+* **subscription-center:** add subscription topic, channel and token calls ([#140](https://github.com/customerio/go-customerio/issues/140)) ([c86c37b](https://github.com/customerio/go-customerio/commit/c86c37b7246e6e8fbc6d29e1479fac18821b1c2e))
+
+
+### Bug Fixes
+
+* **pipelines:** accept the identity shapes the API takes and check batch items ([#139](https://github.com/customerio/go-customerio/issues/139)) ([e372010](https://github.com/customerio/go-customerio/commit/e3720108bc4c302be4a0d01ee285c2e064e1bd7a))
+
 ## [3.20.0](https://github.com/customerio/go-customerio/compare/v3.19.0...v3.20.0) (2026-12-07)
 
 
