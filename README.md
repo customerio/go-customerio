@@ -683,6 +683,63 @@ if err := track.RemovePeopleFromSegment(7,
 }
 ```
 
+### Finding your account region
+
+`GetAccountRegion` returns the region (`RegionUS` or `RegionEU`) and Track API URL for the client's credentials, and the ID of the workspace they are for:
+
+```go
+region, err := track.GetAccountRegion(context.Background())
+if err != nil {
+  // handle error
+}
+fmt.Println(region.Region, region.URL, region.EnvironmentID)
+```
+
+### Submitting a form
+
+`SubmitForm` sends a form response. Form values are strings, and `data` holds exactly one identifier, `id` or `email`, depending on your workspace; a person who doesn't exist yet is created. A form ID Customer.io doesn't know creates a new form connection on the *Connections* tab of the *Integrations* page:
+
+```go
+err := track.SubmitForm(context.Background(), "newsletter-signup", map[string]string{
+  "email":      "jane@example.com",
+  "first_name": "Jane",
+})
+if err != nil {
+  // handle error
+}
+```
+
+### Sending several changes in one request
+
+`Batch` sends Track API v2 operations for any mix of people, objects and deliveries in one request, and `Entity` sends one. Each `BatchOperation` names its `Type` and `Action`; fields an operation doesn't use stay empty:
+
+```go
+result, err := track.Batch(context.Background(), []customerio.BatchOperation{
+  {Type: "person", Action: "identify", Identifiers: map[string]string{"id": "42"},
+    Attributes: map[string]any{"plan": "premium"}},
+  {Type: "person", Action: "event", Identifiers: map[string]string{"id": "42"},
+    Name: "purchase", Attributes: map[string]any{"total": 9.5}},
+  {Type: "object", Action: "identify",
+    Identifiers:   map[string]string{"object_type_id": "1", "object_id": "acme"},
+    Attributes:    map[string]any{"name": "Acme Corp"},
+    Relationships: []customerio.BatchRelationship{{Identifiers: map[string]string{"id": "42"}}}},
+})
+if err != nil {
+  // handle error: nothing in the batch was accepted
+}
+for _, failure := range result.Failures {
+  // the other operations were accepted; this one was refused
+  fmt.Println(failure.BatchIndex, failure.Field, failure.Message)
+}
+
+err = track.Entity(context.Background(), &customerio.BatchOperation{
+  Type: "person", Action: "add_device", Identifiers: map[string]string{"id": "42"},
+  Device: &customerio.BatchDevice{Token: "<device token>", Platform: "ios"},
+})
+```
+
+A batch must be smaller than 500 KB, and each operation 32 KB or smaller.
+
 ## Importing data from a CSV
 
 Use `(c *customerio.APIClient).CreateImport` to start a CSV import via the App API, and `GetImport` to read its result. The file must be at a public URL. `Type` is one of `ImportTypePeople`, `ImportTypeEvent`, `ImportTypeObject`, `ImportTypeRelationship` or `ImportTypeDevice`.
