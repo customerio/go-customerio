@@ -780,6 +780,32 @@ if err != nil {
 
 The change is applied in the background, so `GetCustomerOptouts` may not show it right away.
 
+### Listing opted-out people
+
+`ListOptouts` lists everyone in the workspace who has opted out of a sender, on SMS or WhatsApp. Each entry is one person with the senders they've opted out of:
+
+```go
+// People opted out of one sender number, 500 at a time.
+opts := customerio.ListOptoutsOptions{From: "+15551234567", Limit: 500}
+for {
+  page, err := client.ListOptouts(context.Background(), opts)
+  if err != nil {
+    // handle error
+  }
+  for _, person := range page.Optouts {
+    for _, optout := range person.Optouts {
+      fmt.Println(person.CioID, optout.Channel, optout.From)
+    }
+  }
+  if page.Next == "" {
+    break
+  }
+  opts.Start = page.Next
+}
+```
+
+Every option is optional. Without `From` the list covers every sender. Pages hold 100 people by default and up to 1000 with `Limit`.
+
 ### Listing activities
 
 `ListActivities` lists the activities across the workspace, like its activity log, newest first. It returns the same page as `GetCustomerActivities`:
