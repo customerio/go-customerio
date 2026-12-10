@@ -742,7 +742,7 @@ A batch must be smaller than 500 KB, and each operation 32 KB or smaller.
 
 ## Importing data from a CSV
 
-Use `(c *customerio.APIClient).CreateImport` to start a CSV import via the App API, and `GetImport` to read its result. The file must be at a public URL. `Type` is one of `ImportTypePeople`, `ImportTypeEvent`, `ImportTypeObject`, `ImportTypeRelationship` or `ImportTypeDevice`.
+Use `(c *customerio.APIClient).CreateImport` to start a CSV import via the App API, and `GetImport` to read its result. The file must be at a public URL. `Type` is one of `ImportTypePeople`, `ImportTypeEvent`, `ImportTypeObject`, `ImportTypeRelationship`, `ImportTypeDevice` or `ImportTypeGeoset`.
 
 This example adds push tokens to people who already exist:
 
@@ -785,6 +785,22 @@ curl -H "Authorization: Bearer <extapikey>" "<ErrorDownloadURL>"
 ```
 
 The answer is JSON like `{"url": "https://..."}`. That `url` is a short-lived link to a CSV of the skipped rows with the reason for each.
+
+`ErrorExportID` and `WarningExportID` hold the IDs of the same files as exports, for `GetExport` or `DownloadExport`. They're nil when there's nothing to report.
+
+A geoset import adds geofences to a geofence set that already exists in your workspace. The file can be CSV, GeoJSON or GeoJSONL. Set `GeosetID`, and leave `Identifier`, `PeopleToProcess` and `DataToProcess` empty:
+
+```go
+imp, err := client.CreateImport(context.Background(), &customerio.CreateImportRequest{
+  Name:        "Store fences",
+  DataFileURL: "https://example.com/fences.geojson",
+  Type:        customerio.ImportTypeGeoset,
+  GeosetID:    "12",
+  GeosetMode:  "merge", // or "replace"; merge is the default
+})
+```
+
+`merge` adds new geofences and updates existing ones. `replace` replaces the set's geofences with the ones in the file. The API accepts a `GeosetID` that matches no set, and the import fails afterward, so read it back with `GetImport` to confirm it succeeded.
 
 ## Looking up customers
 

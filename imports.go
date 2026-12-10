@@ -16,6 +16,9 @@ const (
 	ImportTypeObject       ImportType = "object"
 	ImportTypeRelationship ImportType = "relationship"
 	ImportTypeDevice       ImportType = "device"
+	// ImportTypeGeoset imports geofences into a geofence set that already
+	// exists in your workspace. Set GeosetID, and optionally GeosetMode.
+	ImportTypeGeoset ImportType = "geoset"
 )
 
 // CreateImportRequest describes a CSV import to start with CreateImport.
@@ -28,20 +31,30 @@ type CreateImportRequest struct {
 	Type ImportType `json:"type"`
 	// Identifier is the column that identifies a person: "id" or "email"
 	// ("cio_id" also works for relationship imports). Required for every type
-	// except object.
+	// except object and geoset.
 	Identifier string `json:"identifier,omitempty"`
 	// Description is an optional note about the import.
 	Description string `json:"description,omitempty"`
 	// PeopleToProcess limits the rows to import: "all", "only_existing" or
 	// "only_new". Set PeopleToProcess or DataToProcess, never both. Device
-	// imports accept neither.
+	// and geoset imports accept neither.
 	PeopleToProcess string `json:"people_to_process,omitempty"`
 	// DataToProcess limits the rows to import: "all", "only_existing" or
 	// "only_new". Set PeopleToProcess or DataToProcess, never both. Device
-	// imports accept neither.
+	// and geoset imports accept neither.
 	DataToProcess string `json:"data_to_process,omitempty"`
 	// ObjectTypeID is the object type to import into. Object imports only.
 	ObjectTypeID string `json:"object_type_id,omitempty"`
+	// GeosetID is the ID of the geofence set to import into, like "12".
+	// Required for geoset imports, and geoset imports only. The set must
+	// already exist: an ID that matches no set is still accepted, and the
+	// import fails afterward, so read it back with GetImport.
+	GeosetID string `json:"geoset_id,omitempty"`
+	// GeosetMode is how a geoset import treats the geofences already in the
+	// set: "merge" (the default) adds new geofences and updates existing ones,
+	// "replace" replaces the set's geofences with the ones in the file.
+	// Geoset imports only.
+	GeosetMode string `json:"geoset_mode,omitempty"`
 }
 
 // Import is the state of a CSV import, returned by CreateImport and GetImport.
@@ -59,14 +72,24 @@ type Import struct {
 	PeopleToProcess string `json:"people_to_process,omitempty"`
 	DataToProcess   string `json:"data_to_process,omitempty"`
 	ObjectTypeID    string `json:"object_type_id,omitempty"`
-	RowsToImport    *int   `json:"rows_to_import,omitempty"`
-	RowsImported    *int   `json:"rows_imported,omitempty"`
+	// GeosetID and GeosetMode are set on geoset imports only: the geofence
+	// set the import went into, and "merge" or "replace".
+	GeosetID     string `json:"geoset_id,omitempty"`
+	GeosetMode   string `json:"geoset_mode,omitempty"`
+	RowsToImport *int   `json:"rows_to_import,omitempty"`
+	RowsImported *int   `json:"rows_imported,omitempty"`
+	// ErrorExportID is the ID of the export that holds the rows with errors,
+	// for GetExport or DownloadExport. Nil when there are none.
+	ErrorExportID *int `json:"error_export_id,omitempty"`
 	// ErrorDownloadURL is an App API route that returns a link to a CSV of the
 	// rows that were skipped and the reason for each. Send it a GET with your
 	// App API key as a Bearer token. The JSON answer {"url": "..."} holds a
 	// short-lived link to the CSV. ErrorDownloadURL can be set even when the
 	// import succeeds.
 	ErrorDownloadURL string `json:"error_download_url,omitempty"`
+	// WarningExportID is the ID of the export that holds the rows with
+	// warnings, for GetExport or DownloadExport. Nil when there are none.
+	WarningExportID *int `json:"warning_export_id,omitempty"`
 	// WarningDownloadURL is read the same way as ErrorDownloadURL.
 	WarningDownloadURL string `json:"warning_download_url,omitempty"`
 }

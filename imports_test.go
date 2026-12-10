@@ -137,6 +137,81 @@ func TestCreateImportOptionalFields(t *testing.T) {
 	}
 }
 
+func TestCreateImportGeoset(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"import":{"id":"25","type":"geoset","state":"start","geoset_id":"12","geoset_mode":"replace"}}`, func(req *http.Request, body []byte) {
+		if req.Method != "POST" || req.URL.Path != "/v1/imports" {
+			t.Errorf("expected POST /v1/imports, got %s %s", req.Method, req.URL.Path)
+		}
+
+		var payload map[string]any
+		if err := json.Unmarshal(body, &payload); err != nil {
+			t.Fatal(err)
+		}
+
+		// A geoset import sends no identifier or *_to_process field.
+		want := map[string]any{
+			"import": map[string]any{
+				"name":          "Store fences",
+				"data_file_url": "https://example.com/fences.geojson",
+				"type":          "geoset",
+				"geoset_id":     "12",
+				"geoset_mode":   "replace",
+			},
+		}
+		if !reflect.DeepEqual(payload, want) {
+			t.Errorf("body mismatch: want %#v got %#v", want, payload)
+		}
+	})
+	defer srv.Close()
+
+	imp, err := api.CreateImport(context.Background(), &customerio.CreateImportRequest{
+		Name:        "Store fences",
+		DataFileURL: "https://example.com/fences.geojson",
+		Type:        customerio.ImportTypeGeoset,
+		GeosetID:    "12",
+		GeosetMode:  "replace",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imp.Type != customerio.ImportTypeGeoset {
+		t.Errorf("expected type geoset, got %q", imp.Type)
+	}
+	if imp.GeosetID != "12" || imp.GeosetMode != "replace" {
+		t.Errorf("expected geoset 12 replace, got %q %q", imp.GeosetID, imp.GeosetMode)
+	}
+}
+
+func TestCreateImportGeosetFieldsOmittedWhenEmpty(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"import":{"id":"26","type":"people"}}`, func(_ *http.Request, body []byte) {
+		var payload struct {
+			Import map[string]any `json:"import"`
+		}
+		if err := json.Unmarshal(body, &payload); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"geoset_id", "geoset_mode"} {
+			if _, ok := payload.Import[key]; ok {
+				t.Errorf("expected %s to be absent, got %v", key, payload.Import[key])
+			}
+		}
+	})
+	defer srv.Close()
+
+	imp, err := api.CreateImport(context.Background(), &customerio.CreateImportRequest{
+		Name:        "People",
+		DataFileURL: "https://example.com/people.csv",
+		Type:        customerio.ImportTypePeople,
+		Identifier:  "id",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imp.GeosetID != "" || imp.GeosetMode != "" {
+		t.Errorf("expected no geoset fields, got %q %q", imp.GeosetID, imp.GeosetMode)
+	}
+}
+
 func TestCreateImportNilRequest(t *testing.T) {
 	api, srv := importServerNeverCalled(t)
 	defer srv.Close()
@@ -230,6 +305,39 @@ func TestGetImport(t *testing.T) {
 	}
 	if imp.RowsImported == nil || *imp.RowsImported != 8 {
 		t.Errorf("expected rows_imported 8, got %v", imp.RowsImported)
+	}
+}
+
+func TestGetImportExportIDs(t *testing.T) {
+	response := `{"import":{"id":"27","type":"people","state":"imported","error_export_id":7,"error_download_url":"https://api.customer.io/v1/exports/7/download","warning_export_id":8,"warning_download_url":"https://api.customer.io/v1/exports/8/download"}}`
+	api, srv := importServer(t, http.StatusOK, response, nil)
+	defer srv.Close()
+
+	imp, err := api.GetImport(context.Background(), 27)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imp.ErrorExportID == nil || *imp.ErrorExportID != 7 {
+		t.Errorf("expected error_export_id 7, got %v", imp.ErrorExportID)
+	}
+	if imp.WarningExportID == nil || *imp.WarningExportID != 8 {
+		t.Errorf("expected warning_export_id 8, got %v", imp.WarningExportID)
+	}
+	if imp.WarningDownloadURL != "https://api.customer.io/v1/exports/8/download" {
+		t.Errorf("unexpected warning_download_url: %q", imp.WarningDownloadURL)
+	}
+}
+
+func TestGetImportNoExportIDs(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"import":{"id":"28","type":"people","state":"imported"}}`, nil)
+	defer srv.Close()
+
+	imp, err := api.GetImport(context.Background(), 28)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if imp.ErrorExportID != nil || imp.WarningExportID != nil {
+		t.Errorf("expected nil export ids, got %v %v", imp.ErrorExportID, imp.WarningExportID)
 	}
 }
 
