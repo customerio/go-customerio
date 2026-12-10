@@ -742,6 +742,21 @@ err = track.Entity(context.Background(), &customerio.BatchOperation{
 
 A batch must be smaller than 500 KB, and each operation 32 KB or smaller.
 
+### Reporting delivery metrics
+
+`ReportMetric` reports an open, a click, a bounce or another metric for a delivery you send through a channel that isn't native to Customer.io. `DeliveryID` is the message's `CIO-Delivery-ID`, and the metrics a delivery takes depend on its channel; empty fields are left out, and a zero `Timestamp` means now:
+
+```go
+err := track.ReportMetric(context.Background(), &customerio.ReportMetricRequest{
+  DeliveryID: deliveryID,
+  Metric:     "clicked",
+  Href:       "https://example.com/offer",
+})
+if err != nil {
+  // handle error: an unknown metric is refused with a 400 *customerio.CustomerIOError
+}
+```
+
 ## Importing data from a CSV
 
 Use `(c *customerio.APIClient).CreateImport` to start a CSV import via the App API, and `GetImport` to read its result. The file must be at a public URL. `Type` is one of `ImportTypePeople`, `ImportTypeEvent`, `ImportTypeObject`, `ImportTypeRelationship`, `ImportTypeDevice` or `ImportTypeGeoset`.
