@@ -755,6 +755,17 @@ if err != nil {
 }
 ```
 
+### Unsubscribing a person from your own unsubscribe page
+
+`Unsubscribe` sets the `unsubscribed` attribute of the person a delivery went to and attributes the change to that delivery; pass `false` to resubscribe them. It doesn't change custom subscription attributes: update those with `Identify`:
+
+```go
+err := track.Unsubscribe(context.Background(), deliveryID, true)
+if err != nil {
+  // handle error
+}
+```
+
 ## Importing data from a CSV
 
 Use `(c *customerio.APIClient).CreateImport` to start a CSV import via the App API, and `GetImport` to read its result. The file must be at a public URL. `Type` is one of `ImportTypePeople`, `ImportTypeEvent`, `ImportTypeObject`, `ImportTypeRelationship`, `ImportTypeDevice` or `ImportTypeGeoset`.
