@@ -2,6 +2,19 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.24.0](https://github.com/customerio/go-customerio/compare/v3.23.0...v3.24.0) (2026-12-10)
+
+
+### Features
+
+* **track:** report delivery metrics ([#159](https://github.com/customerio/go-customerio/issues/159)) ([3dfc912](https://github.com/customerio/go-customerio/commit/3dfc9124c979077010cc1d83bed1e1787a90c370))
+* **track:** unsubscribe a person from a delivery ([#160](https://github.com/customerio/go-customerio/issues/160)) ([1bd3e42](https://github.com/customerio/go-customerio/commit/1bd3e420fb486d4cb20ce93c9dc8962002a62dcb))
+
+
+### Bug Fixes
+
+* **transactional:** let send email omit identifiers when to is a single address ([#158](https://github.com/customerio/go-customerio/issues/158)) ([68c92af](https://github.com/customerio/go-customerio/commit/68c92af8a09688879e4adfe0f075b68306cbeaac))
+
 ## [3.23.0](https://github.com/customerio/go-customerio/compare/v3.22.0...v3.23.0) (2026-12-10)
 
 
