@@ -255,13 +255,25 @@ type PipelinesReferrer struct {
 
 // PipelinesCommon holds the fields every Pipelines payload shares. Embed it to
 // set them; PipelinesClient fills MessageID, Timestamp and Context.Library
-// when they're unset.
+// when they're unset (Timestamp only when OriginalTimestamp is unset too).
+// SentAt and OriginalTimestamp are never filled.
 type PipelinesCommon struct {
 	// MessageID identifies the call, for deduplication. A random UUID when unset.
 	MessageID string `json:"messageId,omitempty"`
-	// Timestamp is when the call happened, sent as ISO-8601. Now when unset;
+	// Timestamp is when the call happened, sent as ISO-8601. Now when unset,
+	// unless OriginalTimestamp is set, in which case no timestamp is sent;
 	// set it to backfill past calls.
 	Timestamp time.Time `json:"timestamp"`
+	// SentAt is when the call was sent, as ISO-8601. Not sent when nil. It
+	// must be the real send time: the stored time of the call shifts by any
+	// difference between SentAt and when the call is received.
+	SentAt *time.Time `json:"sentAt,omitempty"`
+	// OriginalTimestamp is when the call was invoked on the client, as
+	// ISO-8601. Not sent when nil. It is used when no Timestamp is sent, so
+	// setting it without Timestamp stops PipelinesClient filling Timestamp in;
+	// a Timestamp you set still wins. In general, set Timestamp rather than
+	// OriginalTimestamp to backfill past calls.
+	OriginalTimestamp *time.Time `json:"originalTimestamp,omitempty"`
 	// Context carries information about the call's circumstances.
 	Context *PipelinesContext `json:"context,omitempty"`
 	// Integrations turns destinations on or off for the call, by name.
@@ -376,7 +388,7 @@ func (c *PipelinesClient) Identify(ctx context.Context, payload *IdentifyPayload
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
-	return c.post(ctx, "/v1/identify", p)
+	return c.post(ctx, "/v1/identify", p.wire(""))
 }
 
 // Track records an event for a person or a group by sending a POST to
@@ -392,7 +404,7 @@ func (c *PipelinesClient) Track(ctx context.Context, payload *TrackPayload) erro
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
-	return c.post(ctx, "/v1/track", p)
+	return c.post(ctx, "/v1/track", p.wire(""))
 }
 
 // Page records a web page view for a person by sending a POST to /v1/page. It
@@ -407,7 +419,7 @@ func (c *PipelinesClient) Page(ctx context.Context, payload *PagePayload) error 
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
-	return c.post(ctx, "/v1/page", p)
+	return c.post(ctx, "/v1/page", p.wire(""))
 }
 
 // Screen records a mobile screen view for a person by sending a POST to
@@ -422,7 +434,7 @@ func (c *PipelinesClient) Screen(ctx context.Context, payload *ScreenPayload) er
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
-	return c.post(ctx, "/v1/screen", p)
+	return c.post(ctx, "/v1/screen", p.wire(""))
 }
 
 // Group creates or updates a group, like an account or organization, and
@@ -438,7 +450,7 @@ func (c *PipelinesClient) Group(ctx context.Context, payload *GroupPayload) erro
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
-	return c.post(ctx, "/v1/group", p)
+	return c.post(ctx, "/v1/group", p.wire(""))
 }
 
 // Alias merges two identities by aliasing PreviousID to UserID, or to
@@ -454,13 +466,14 @@ func (c *PipelinesClient) Alias(ctx context.Context, payload *AliasPayload) erro
 	}
 	p := *payload
 	p.PipelinesCommon = c.envelope(p.PipelinesCommon)
-	return c.post(ctx, "/v1/alias", p)
+	return c.post(ctx, "/v1/alias", p.wire(""))
 }
 
 // Batch sends several calls in one request by sending a POST to /v1/batch.
 // Each item goes with a type naming the call it is (identify, track, page,
 // screen, group or alias) and gets its own messageId, timestamp and
-// context.library when unset. The API takes up to 500KB per batch. It returns
+// context.library when unset (timestamp only when OriginalTimestamp is unset
+// too). The API takes up to 500KB per batch. It returns
 // a ParamError, without sending anything, when there are no items, an item is
 // nil, or an item misses a field its own call requires; for the last, Param
 // names the item's index and field, like "items[2].GroupID".
@@ -501,10 +514,16 @@ func (p *IdentifyPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
+	return v.wire("identify"), nil
+}
+
+// wire is the JSON body of the call, with its type when it is a Batch item.
+func (p *IdentifyPayload) wire(callType string) any {
 	return struct {
-		Type string `json:"type"`
+		Type string `json:"type,omitempty"`
 		IdentifyPayload
-	}{"identify", v}, nil
+		Timestamp *time.Time `json:"timestamp,omitempty"`
+	}{callType, *p, wireTimestamp(p.Timestamp)}
 }
 
 func (p *TrackPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
@@ -516,10 +535,16 @@ func (p *TrackPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
+	return v.wire("track"), nil
+}
+
+// wire is the JSON body of the call, with its type when it is a Batch item.
+func (p *TrackPayload) wire(callType string) any {
 	return struct {
-		Type string `json:"type"`
+		Type string `json:"type,omitempty"`
 		TrackPayload
-	}{"track", v}, nil
+		Timestamp *time.Time `json:"timestamp,omitempty"`
+	}{callType, *p, wireTimestamp(p.Timestamp)}
 }
 
 func (p *PagePayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
@@ -531,10 +556,16 @@ func (p *PagePayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
+	return v.wire("page"), nil
+}
+
+// wire is the JSON body of the call, with its type when it is a Batch item.
+func (p *PagePayload) wire(callType string) any {
 	return struct {
-		Type string `json:"type"`
+		Type string `json:"type,omitempty"`
 		PagePayload
-	}{"page", v}, nil
+		Timestamp *time.Time `json:"timestamp,omitempty"`
+	}{callType, *p, wireTimestamp(p.Timestamp)}
 }
 
 func (p *ScreenPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
@@ -546,10 +577,16 @@ func (p *ScreenPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
+	return v.wire("screen"), nil
+}
+
+// wire is the JSON body of the call, with its type when it is a Batch item.
+func (p *ScreenPayload) wire(callType string) any {
 	return struct {
-		Type string `json:"type"`
+		Type string `json:"type,omitempty"`
 		ScreenPayload
-	}{"screen", v}, nil
+		Timestamp *time.Time `json:"timestamp,omitempty"`
+	}{callType, *p, wireTimestamp(p.Timestamp)}
 }
 
 func (p *GroupPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
@@ -561,10 +598,16 @@ func (p *GroupPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
+	return v.wire("group"), nil
+}
+
+// wire is the JSON body of the call, with its type when it is a Batch item.
+func (p *GroupPayload) wire(callType string) any {
 	return struct {
-		Type string `json:"type"`
+		Type string `json:"type,omitempty"`
 		GroupPayload
-	}{"group", v}, nil
+		Timestamp *time.Time `json:"timestamp,omitempty"`
+	}{callType, *p, wireTimestamp(p.Timestamp)}
 }
 
 func (p *AliasPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
@@ -576,10 +619,16 @@ func (p *AliasPayload) pipelinesBatchEntry(c *PipelinesClient) (any, error) {
 	}
 	v := *p
 	v.PipelinesCommon = c.envelope(v.PipelinesCommon)
+	return v.wire("alias"), nil
+}
+
+// wire is the JSON body of the call, with its type when it is a Batch item.
+func (p *AliasPayload) wire(callType string) any {
 	return struct {
-		Type string `json:"type"`
+		Type string `json:"type,omitempty"`
 		AliasPayload
-	}{"alias", v}, nil
+		Timestamp *time.Time `json:"timestamp,omitempty"`
+	}{callType, *p, wireTimestamp(p.Timestamp)}
 }
 
 // The validate methods hold each call's required fields, shared by the call
@@ -640,14 +689,27 @@ func requireIdentityOrGroup(userID, anonymousID, groupID string) error {
 	return nil
 }
 
+// wireTimestamp is the timestamp a call sends, at a shallower depth than
+// PipelinesCommon.Timestamp so it replaces that field in the JSON body. It is
+// nil, so no timestamp is sent, when Timestamp is zero: envelope leaves it
+// zero only when OriginalTimestamp is set, and a sent timestamp would win over
+// OriginalTimestamp.
+func wireTimestamp(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
+}
+
 // envelope fills in MessageID, Timestamp and Context.Library when unset, and
-// merges the default context under the call's. It returns a copy and leaves
-// the caller's Context untouched.
+// merges the default context under the call's. Timestamp stays unset when
+// OriginalTimestamp is set, so the API uses OriginalTimestamp. It returns a
+// copy and leaves the caller's Context untouched.
 func (c *PipelinesClient) envelope(common PipelinesCommon) PipelinesCommon {
 	if common.MessageID == "" {
 		common.MessageID = newUUID()
 	}
-	if common.Timestamp.IsZero() {
+	if common.Timestamp.IsZero() && (common.OriginalTimestamp == nil || common.OriginalTimestamp.IsZero()) {
 		common.Timestamp = time.Now().UTC().Truncate(time.Millisecond)
 	}
 	common.Context = c.mergeContext(common.Context)

@@ -318,6 +318,134 @@ func TestPipelinesClientEnvelope(t *testing.T) {
 	})
 }
 
+func TestPipelinesClientSentAtAndOriginalTimestamp(t *testing.T) {
+	ctx := context.Background()
+	sentAt := time.Date(2024, 1, 2, 4, 0, 0, 0, time.UTC)
+	original := time.Date(2024, 1, 2, 3, 0, 0, 0, time.UTC)
+	ts := time.Date(2024, 1, 2, 3, 30, 0, 0, time.UTC)
+
+	t.Run("originalTimestamp skips the timestamp auto-fill on every call", func(t *testing.T) {
+		common := customerio.PipelinesCommon{SentAt: &sentAt, OriginalTimestamp: &original}
+		calls := map[string]func(c *customerio.PipelinesClient) error{
+			"identify": func(c *customerio.PipelinesClient) error {
+				return c.Identify(ctx, &customerio.IdentifyPayload{UserID: "1", PipelinesCommon: common})
+			},
+			"track": func(c *customerio.PipelinesClient) error {
+				return c.Track(ctx, &customerio.TrackPayload{UserID: "1", Event: "Signed Up", PipelinesCommon: common})
+			},
+			"page": func(c *customerio.PipelinesClient) error {
+				return c.Page(ctx, &customerio.PagePayload{UserID: "1", PipelinesCommon: common})
+			},
+			"screen": func(c *customerio.PipelinesClient) error {
+				return c.Screen(ctx, &customerio.ScreenPayload{UserID: "1", PipelinesCommon: common})
+			},
+			"group": func(c *customerio.PipelinesClient) error {
+				return c.Group(ctx, &customerio.GroupPayload{GroupID: "acme-co", PipelinesCommon: common})
+			},
+			"alias": func(c *customerio.PipelinesClient) error {
+				return c.Alias(ctx, &customerio.AliasPayload{UserID: "1", PreviousID: "anon-1", PipelinesCommon: common})
+			},
+		}
+		for name, call := range calls {
+			t.Run(name, func(t *testing.T) {
+				client, seen := newTestPipelinesClient(t)
+				if err := call(client); err != nil {
+					t.Fatal(err)
+				}
+				got := onlyRequest(t, seen)
+				if got.path != "/v1/"+name {
+					t.Errorf("wrong path. got: %s", got.path)
+				}
+				if got.body["sentAt"] != "2024-01-02T04:00:00Z" {
+					t.Errorf("wrong sentAt. got: %v", got.body["sentAt"])
+				}
+				if got.body["originalTimestamp"] != "2024-01-02T03:00:00Z" {
+					t.Errorf("wrong originalTimestamp. got: %v", got.body["originalTimestamp"])
+				}
+				if v, ok := got.body["timestamp"]; ok {
+					t.Errorf("expected no timestamp, got %v", v)
+				}
+				if _, ok := got.body["type"]; ok {
+					t.Errorf("expected no type on a single call, got %v", got.body["type"])
+				}
+				if id, _ := got.body["messageId"].(string); id == "" {
+					t.Error("expected a messageId")
+				}
+			})
+		}
+	})
+
+	t.Run("a caller's timestamp is still sent next to originalTimestamp", func(t *testing.T) {
+		client, seen := newTestPipelinesClient(t)
+		if err := client.Track(ctx, &customerio.TrackPayload{
+			UserID:          "1",
+			Event:           "Signed Up",
+			PipelinesCommon: customerio.PipelinesCommon{Timestamp: ts, OriginalTimestamp: &original},
+		}); err != nil {
+			t.Fatal(err)
+		}
+		body := onlyRequest(t, seen).body
+		if body["timestamp"] != "2024-01-02T03:30:00Z" {
+			t.Errorf("wrong timestamp. got: %v", body["timestamp"])
+		}
+		if body["originalTimestamp"] != "2024-01-02T03:00:00Z" {
+			t.Errorf("wrong originalTimestamp. got: %v", body["originalTimestamp"])
+		}
+		if _, ok := body["sentAt"]; ok {
+			t.Errorf("expected no sentAt, got %v", body["sentAt"])
+		}
+	})
+
+	t.Run("sentAt alone keeps the timestamp auto-fill", func(t *testing.T) {
+		client, seen := newTestPipelinesClient(t)
+		payload := &customerio.IdentifyPayload{UserID: "1", PipelinesCommon: customerio.PipelinesCommon{SentAt: &sentAt}}
+		if err := client.Identify(ctx, payload); err != nil {
+			t.Fatal(err)
+		}
+		body := onlyRequest(t, seen).body
+		if body["sentAt"] != "2024-01-02T04:00:00Z" {
+			t.Errorf("wrong sentAt. got: %v", body["sentAt"])
+		}
+		if s, _ := body["timestamp"].(string); s == "" {
+			t.Errorf("expected an auto-filled timestamp, got %v", body["timestamp"])
+		}
+		if _, ok := body["originalTimestamp"]; ok {
+			t.Errorf("expected no originalTimestamp, got %v", body["originalTimestamp"])
+		}
+		if !payload.Timestamp.IsZero() || payload.SentAt != &sentAt {
+			t.Errorf("expected the caller's payload to be unchanged, got %+v", payload)
+		}
+	})
+
+	t.Run("batch items follow the same rule", func(t *testing.T) {
+		client, seen := newTestPipelinesClient(t)
+		if err := client.Batch(ctx,
+			&customerio.IdentifyPayload{UserID: "1", PipelinesCommon: customerio.PipelinesCommon{OriginalTimestamp: &original}},
+			&customerio.TrackPayload{UserID: "1", Event: "Signed Up", PipelinesCommon: customerio.PipelinesCommon{SentAt: &sentAt}},
+		); err != nil {
+			t.Fatal(err)
+		}
+		batch, _ := onlyRequest(t, seen).body["batch"].([]any)
+		if len(batch) != 2 {
+			t.Fatalf("expected 2 items, got %d", len(batch))
+		}
+		first, _ := batch[0].(map[string]any)
+		if first["type"] != "identify" || first["originalTimestamp"] != "2024-01-02T03:00:00Z" {
+			t.Errorf("wrong first item. got: %v", first)
+		}
+		if v, ok := first["timestamp"]; ok {
+			t.Errorf("expected no timestamp on the first item, got %v", v)
+		}
+		second, _ := batch[1].(map[string]any)
+		if second["type"] != "track" || second["sentAt"] != "2024-01-02T04:00:00Z" {
+			t.Errorf("wrong second item. got: %v", second)
+		}
+		if s, _ := second["timestamp"].(string); s == "" {
+			t.Errorf("expected a timestamp on the second item, got %v", second["timestamp"])
+		}
+	})
+}
+
 func TestPipelinesClientCalls(t *testing.T) {
 	ctx := context.Background()
 	cases := []struct {
