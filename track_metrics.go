@@ -13,8 +13,9 @@ type ReportMetricRequest struct {
 	// converted, deferred, delivered, dropped, opened and spammed; SMS takes
 	// bounced, clicked, delivered and opened; push takes converted,
 	// delivered and opened; Slack takes clicked, converted, delivered and
-	// opened; in-app takes clicked and opened. The API refuses a request
-	// without a metric, or with one the channel doesn't take, with a 400.
+	// opened; in-app takes clicked and opened. Required: an empty Metric
+	// returns a ParamError without sending anything, and the API refuses a
+	// metric the channel doesn't take with a 400.
 	Metric string `json:"metric,omitempty"`
 	// Timestamp is when the metric happened, as a unix timestamp in seconds.
 	// Zero leaves it out, and Customer.io uses the time it gets the request.
@@ -37,14 +38,18 @@ type ReportMetricRequest struct {
 // The endpoint doesn't need credentials; the client sends its usual
 // Authorization header anyway. A refused request is a *CustomerIOError, a
 // 400 for a malformed delivery ID, a missing metric or a metric the
-// delivery's channel doesn't take. It returns a ParamError, without sending anything, when req is nil
-// or DeliveryID is empty.
+// delivery's channel doesn't take. It returns a ParamError, without sending
+// anything, when req is nil, DeliveryID is empty or Metric is empty (the API
+// refuses that with "metric is required.").
 func (c *CustomerIO) ReportMetric(ctx context.Context, req *ReportMetricRequest) error {
 	if req == nil {
 		return ParamError{Param: "req"}
 	}
 	if req.DeliveryID == "" {
 		return ParamError{Param: "DeliveryID"}
+	}
+	if req.Metric == "" {
+		return ParamError{Param: "metric"}
 	}
 	_, _, err := c.send(ctx, "POST", c.URL+"/api/v1/metrics", req)
 	return err

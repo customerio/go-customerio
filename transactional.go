@@ -37,6 +37,9 @@ func (c *APIClient) sendTransactional(ctx context.Context, typ TransactionalType
 	if !ok {
 		return nil, ErrInvalidTransactionalMessageType
 	}
+	if missingTransactionalMessageID(req) {
+		return nil, ParamError{Param: "transactional_message_id"}
+	}
 
 	body, statusCode, err := c.doRequest(ctx, "POST", formatPath("/v1/send/%s", api), req)
 	if err != nil {
@@ -67,6 +70,27 @@ func (c *APIClient) sendTransactional(ctx context.Context, typ TransactionalType
 	}
 
 	return &resp, nil
+}
+
+// missingTransactionalMessageID reports whether req is a push, SMS, WhatsApp,
+// in-app or inbox send without a TransactionalMessageID. The API refuses
+// those with a 400 (Missing required field: "transactional_message_id"), so
+// the send fails with a ParamError before anything is sent. Email is left
+// out: it can be sent without a template.
+func missingTransactionalMessageID(req any) bool {
+	switch r := req.(type) {
+	case *SendPushRequest:
+		return r != nil && r.TransactionalMessageID == ""
+	case *SendSMSRequest:
+		return r != nil && r.TransactionalMessageID == ""
+	case *SendWhatsAppRequest:
+		return r != nil && r.TransactionalMessageID == ""
+	case *SendInAppRequest:
+		return r != nil && r.TransactionalMessageID == ""
+	case *SendInboxMessageRequest:
+		return r != nil && r.TransactionalMessageID == ""
+	}
+	return false
 }
 
 // TransactionalResponse  is a response to the send of a transactional message.
