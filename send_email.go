@@ -9,9 +9,13 @@ import (
 )
 
 type SendEmailRequest struct {
-	MessageData             map[string]any    `json:"message_data,omitempty"`
-	TransactionalMessageID  string            `json:"transactional_message_id,omitempty"`
-	Identifiers             map[string]string `json:"identifiers"`
+	MessageData            map[string]any `json:"message_data,omitempty"`
+	TransactionalMessageID string         `json:"transactional_message_id,omitempty"`
+	// Identifiers names the person the message is for: one of "id", "email"
+	// or "cio_id". You can leave it out when To is a single address: the API
+	// then uses that address as the person's email identifier. A nil or empty
+	// map is not sent.
+	Identifiers             map[string]string `json:"identifiers,omitempty"`
 	Headers                 map[string]string `json:"headers,omitempty"`
 	From                    string            `json:"from,omitempty"`
 	To                      string            `json:"to,omitempty"`

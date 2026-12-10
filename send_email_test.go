@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -86,5 +87,46 @@ func TestSendEmailError(t *testing.T) {
 
 	if _, ok := err.(*customerio.TransactionalError); !ok {
 		t.Errorf("Expected TransactionalError, got: %#v", err)
+	}
+}
+
+func TestSendEmailWithoutIdentifiers(t *testing.T) {
+	for name, identifiers := range map[string]map[string]string{
+		"nil":   nil,
+		"empty": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			api, srv := transactionalAPIServer(t, http.StatusOK, `{"delivery_id":"`+testDeliveryID+`","queued_at":`+strconv.Itoa(testQueuedAt)+`}`, func(req *http.Request, body []byte) {
+				if req.Method != "POST" || req.URL.Path != "/v1/send/email" {
+					t.Errorf("expected POST /v1/send/email, got %s %s", req.Method, req.URL.Path)
+				}
+
+				var payload map[string]any
+				if err := json.Unmarshal(body, &payload); err != nil {
+					t.Fatal(err)
+				}
+				// No identifiers key at all: the API uses the single To address.
+				want := map[string]any{
+					"transactional_message_id": "3",
+					"to":                       "customer@example.com",
+				}
+				if !reflect.DeepEqual(payload, want) {
+					t.Errorf("body mismatch: want %#v got %#v", want, payload)
+				}
+			})
+			defer srv.Close()
+
+			resp, err := api.SendEmail(context.Background(), &customerio.SendEmailRequest{
+				TransactionalMessageID: "3",
+				To:                     "customer@example.com",
+				Identifiers:            identifiers,
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if resp.DeliveryID != testDeliveryID {
+				t.Errorf("expected delivery id %q, got %q", testDeliveryID, resp.DeliveryID)
+			}
+		})
 	}
 }
