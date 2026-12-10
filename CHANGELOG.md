@@ -2,6 +2,17 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.23.0](https://github.com/customerio/go-customerio/compare/v3.22.0...v3.23.0) (2026-12-10)
+
+
+### Features
+
+* **customers:** list opted-out people ([#151](https://github.com/customerio/go-customerio/issues/151)) ([c545d11](https://github.com/customerio/go-customerio/commit/c545d117ad5895329405b2a13023bf4d43071342))
+* **imports:** add geoset imports and export ids ([#154](https://github.com/customerio/go-customerio/issues/154)) ([49dee5b](https://github.com/customerio/go-customerio/commit/49dee5b30a8068e6a16bdb986e7208af44009d21))
+* **newsletters:** trigger a repeatable send and cancel its triggers ([#156](https://github.com/customerio/go-customerio/issues/156)) ([a54416c](https://github.com/customerio/go-customerio/commit/a54416c3c53b66a889536b1669f9a4d37791400c))
+* **pipelines:** accept SentAt and OriginalTimestamp ([#155](https://github.com/customerio/go-customerio/issues/155)) ([9c3009e](https://github.com/customerio/go-customerio/commit/9c3009ecdeae9c5bd31e2c969c2fe6c12ac50a3e))
+* **track:** add account region, form submit, v2 batch and entity ([#152](https://github.com/customerio/go-customerio/issues/152)) ([d4652da](https://github.com/customerio/go-customerio/commit/d4652daa26e19e3b9e45470852eb83ef06a5cf98))
+
 ## [3.22.0](https://github.com/customerio/go-customerio/compare/v3.21.0...v3.22.0) (2026-12-08)
 
 
