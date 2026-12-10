@@ -206,6 +206,14 @@ func (c *APIClient) StartLiveNotification(ctx context.Context, req *StartLiveNot
 	if req.NotificationType == "" {
 		return nil, ParamError{Param: "NotificationType"}
 	}
+	// The API refuses an empty map with a 422: "attributes is required to
+	// start a live notification", and the same for content_state.
+	if len(req.Attributes) == 0 {
+		return nil, ParamError{Param: "attributes"}
+	}
+	if len(req.ContentState) == 0 {
+		return nil, ParamError{Param: "content_state"}
+	}
 
 	var resp LiveNotificationInstance
 	if err := c.sendBroadcastRequest(ctx, "POST", "/v1/live_notifications/start", req, &resp); err != nil {

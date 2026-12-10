@@ -99,6 +99,11 @@ func (c *APIClient) CreateReportingWebhook(ctx context.Context, req *CreateRepor
 	if strings.TrimSpace(req.Endpoint) == "" {
 		return nil, ParamError{Param: "Endpoint"}
 	}
+	// The API refuses an enabled webhook with no events: "You cannot enable
+	// a webhook without selecting any events".
+	if !req.Disabled && len(req.Events) == 0 {
+		return nil, ParamError{Param: "events"}
+	}
 
 	var resp ReportingWebhook
 	if err := c.sendBroadcastRequest(ctx, "POST", "/v1/reporting_webhooks", req, &resp); err != nil {

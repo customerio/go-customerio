@@ -63,6 +63,33 @@ func TestLiveNotificationsRejectInvalidParams(t *testing.T) {
 	}
 }
 
+// TestStartLiveNotificationRequiresAttributesAndContentState checks that a
+// start with empty Attributes or ContentState fails with a ParamError before
+// anything is sent: the API refuses it with a 422 ("attributes is required
+// to start a live notification", and the same for content_state).
+func TestStartLiveNotificationRequiresAttributesAndContentState(t *testing.T) {
+	api, srv := importServerNeverCalled(t)
+	defer srv.Close()
+	ctx := context.Background()
+	person := customerio.LiveNotificationIdentifiers{ID: "5"}
+	state := map[string]any{"status": "Packed"}
+	attrs := map[string]any{"order": "1001"}
+
+	for _, empty := range []map[string]any{nil, {}} {
+		inst, err := api.StartLiveNotification(ctx, &customerio.StartLiveNotificationRequest{
+			Identifiers: person, NotificationType: "com.example.delivery", Attributes: empty, ContentState: state,
+		})
+		checkParamError(t, err, "attributes")
+		if inst != nil {
+			t.Errorf("expected nil instance, got %#v", inst)
+		}
+		_, err = api.StartLiveNotification(ctx, &customerio.StartLiveNotificationRequest{
+			Identifiers: person, NotificationType: "com.example.delivery", Attributes: attrs, ContentState: empty,
+		})
+		checkParamError(t, err, "content_state")
+	}
+}
+
 func TestStartLiveNotification(t *testing.T) {
 	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
 		want := `{"identifiers":{"id":"5"},"notification_type":"io.customer.livenotifications.segments",` +

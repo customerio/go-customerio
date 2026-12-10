@@ -242,6 +242,24 @@ func TestCreateImportMissingType(t *testing.T) {
 	checkParamError(t, err, "Type")
 }
 
+// TestCreateImportMissingName checks that an import without a name fails
+// with a ParamError before anything is sent: the API refuses it with a 422
+// ("name must be a non-empty string").
+func TestCreateImportMissingName(t *testing.T) {
+	api, srv := importServerNeverCalled(t)
+	defer srv.Close()
+
+	imp, err := api.CreateImport(context.Background(), &customerio.CreateImportRequest{
+		DataFileURL: "https://example.com/devices.csv",
+		Type:        customerio.ImportTypeDevice,
+		Identifier:  "id",
+	})
+	checkParamError(t, err, "name")
+	if imp != nil {
+		t.Errorf("expected no import, got %#v", imp)
+	}
+}
+
 func TestCreateImportError(t *testing.T) {
 	api, srv := importServer(t, http.StatusUnprocessableEntity, `{"errors":[{"detail":"identifier is required","source":{"pointer":"/data/attributes/identifier"},"status":"422"}]}`, nil)
 	defer srv.Close()

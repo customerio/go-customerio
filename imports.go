@@ -116,6 +116,10 @@ func (c *APIClient) CreateImport(ctx context.Context, req *CreateImportRequest) 
 	if req.Type == "" {
 		return nil, ParamError{Param: "Type"}
 	}
+	// The API refuses an empty name with a 422: name must be a non-empty string.
+	if req.Name == "" {
+		return nil, ParamError{Param: "name"}
+	}
 
 	return c.doImportRequest(ctx, "POST", "/v1/imports", importRequestEnvelope{Import: req})
 }

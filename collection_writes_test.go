@@ -476,17 +476,29 @@ func TestCreateCollectionSourceCredentialFields(t *testing.T) {
 	}
 }
 
+// TestCreateCollectionSourceNameOnly checks that a source without a provider
+// or credentials fails with a ParamError before anything is sent: the API
+// refuses it with a 422 ("provider must be s3, gcs or azure", or the
+// credentials its provider needs).
 func TestCreateCollectionSourceNameOnly(t *testing.T) {
-	api, srv := importServer(t, http.StatusUnprocessableEntity, `{"errors":[{"detail":"source: unknown provider","status":"422"}]}`, func(req *http.Request, body []byte) {
-		expectJSONBody(t, req, body, `{"name":"exports"}`)
-	})
+	api, srv := importServerNeverCalled(t)
 	defer srv.Close()
+	ctx := context.Background()
+	creds := &customerio.CollectionSourceCredentials{AccessKeyID: "AKIAEXAMPLE", SecretAccessKey: "secret"}
 
-	source, err := api.CreateCollectionSource(context.Background(), &customerio.CreateCollectionSourceRequest{Name: "exports"})
-	checkStatusError(t, err, http.StatusUnprocessableEntity)
+	source, err := api.CreateCollectionSource(ctx, &customerio.CreateCollectionSourceRequest{Name: "exports"})
+	checkParamError(t, err, "provider")
 	if source != nil {
 		t.Errorf("expected nil source, got %#v", source)
 	}
+	_, err = api.CreateCollectionSource(ctx, &customerio.CreateCollectionSourceRequest{Name: "exports", Bucket: "acme-exports", Credentials: creds})
+	checkParamError(t, err, "provider")
+	_, err = api.CreateCollectionSource(ctx, &customerio.CreateCollectionSourceRequest{Name: "exports", Provider: "s3", Bucket: "acme-exports", Region: "us-east-1"})
+	checkParamError(t, err, "credentials")
+	_, err = api.CreateCollectionSource(ctx, &customerio.CreateCollectionSourceRequest{
+		Name: "exports", Provider: "s3", Bucket: "acme-exports", Region: "us-east-1", Credentials: &customerio.CollectionSourceCredentials{},
+	})
+	checkParamError(t, err, "credentials")
 }
 
 func TestCheckCollectionSource(t *testing.T) {
