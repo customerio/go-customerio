@@ -1246,6 +1246,35 @@ if err := client.DeleteNewsletter(context.Background(), newsletter.ID); err != n
 
 `ScheduledAt` is always sent, so the zero value deschedules; any other value needs a `Timezone`. `SendNewsletter` takes an optional `SendNewsletterRequest` (a send window and a rate limit) or nil, and answers 400 when the one-time send was already sent.
 
+### Triggering a repeatable send
+
+`TriggerNewsletter` triggers a repeatable send (a "newsletter" in the API) and returns the trigger ID; `CancelNewsletterTrigger` cancels that trigger. The repeatable send must be active and not paused, or the API answers 400. A `TriggerNewsletterRequest` takes at most one audience: `Recipients`, `IDs`, `Emails`, `Phones`, `PerUserData` or `DataFileURL`. With none, the trigger goes to the people who match the conditions of the repeatable send. It also takes `Data` for liquid (`{{trigger.<property>}}`), a `Filter` to narrow the audience, the `IDIgnoreMissing`, `Email*` and `Phone*` flags, and `ScheduledAt`, `ExpiresAfter` and `RateLimit`.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+// Sends repeatable send 3 to two people in an hour, skipping an ID that
+// matches no person.
+ignoreMissing := true
+resp, err := client.TriggerNewsletter(context.Background(), 3, &customerio.TriggerNewsletterRequest{
+  IDs:             []string{"id1", "id4"},
+  IDIgnoreMissing: &ignoreMissing,
+  Data:            map[string]any{"headline": "Roadrunner spotted"},
+  ScheduledAt:     time.Now().Add(time.Hour).Unix(),
+})
+if err != nil {
+  // handle error
+}
+
+cancelled, err := client.CancelNewsletterTrigger(context.Background(), 3, resp.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(cancelled.CancelledAt)
+```
+
+A nil list is not sent, but an empty one is, and the API refuses it with a 422 instead of sending to the conditions of the repeatable send. By default the API accepts 1 trigger request every 10 seconds across all repeatable sends and broadcasts in the workspace, and up to 5 unfinished triggers for each repeatable send; past either it answers 429. A cancelled trigger that has not started never sends, and one sending with a rate limit stops at its next batch. When the trigger already ended or is sending without a rate limit, the API answers 409. Refusals are returned as a `*customerio.CustomerIOError`.
+
 ## Reading collections
 
 The `APIClient` reads collections through the App API. `ListCollections` lists them and `GetCollection` reads one, without its rows. `GetCollectionContent` reads the rows: all of them with the zero `CollectionContentOptions`, the rows with the given `Keys` (the collection needs a key field), or a page with `Limit` and `Cursor`. With `Keys` set the API ignores `Limit` and `Cursor`. Each key goes as its own `keys` parameter and the API splits a lone key on commas, so a key holding a comma is read as one key only when more than one key is set. Each row is a `map[string]any`.
