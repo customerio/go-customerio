@@ -339,6 +339,8 @@ client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customeri
 // To                     — the email address of your recipients.
 // Identifiers            — contains the email and/or id of your recipient.
 //                          If the person does not exist, Customer.io creates them.
+//                          You can leave it out when To is a single address:
+//                          the API then uses that address as the email identifier.
 // MessageData            — contains properties that you want reference in your message using liquid.
 // Attach                 — a helper that encodes attachments to your message.
 
