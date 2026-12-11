@@ -86,8 +86,8 @@ type SetCollectionSyncRequest struct {
 }
 
 // CreateCollectionSourceRequest describes a cloud storage bucket to connect
-// with CreateCollectionSource. Name is required. The API also needs Provider
-// and Credentials, Bucket for "s3" and "gcs", and Region for "s3". Fields
+// with CreateCollectionSource. Name, Provider and Credentials are required.
+// The API also needs Bucket for "s3" and "gcs", and Region for "s3". Fields
 // left at their zero value are not sent.
 type CreateCollectionSourceRequest struct {
 	// Name is the required name that helps you recognize the source.
@@ -286,6 +286,14 @@ func (c *APIClient) CreateCollectionSource(ctx context.Context, req *CreateColle
 	}
 	if req.Name == "" {
 		return nil, ParamError{Param: "Name"}
+	}
+	// The API refuses a source without a provider ("provider must be s3, gcs
+	// or azure") or without the credentials its provider needs.
+	if req.Provider == "" {
+		return nil, ParamError{Param: "provider"}
+	}
+	if req.Credentials == nil || *req.Credentials == (CollectionSourceCredentials{}) {
+		return nil, ParamError{Param: "credentials"}
 	}
 
 	var resp struct {

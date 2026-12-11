@@ -185,11 +185,31 @@ func TestCreateReportingWebhook(t *testing.T) {
 	}
 }
 
-func TestCreateReportingWebhookError(t *testing.T) {
-	api, srv := importServer(t, http.StatusBadRequest, `{"meta":{"error":"You cannot enable a webhook without selecting any events"}}`, nil)
+// TestCreateReportingWebhookRequiresEvents checks that an enabled webhook
+// with no events fails with a ParamError before anything is sent: the API
+// refuses it with a 400 ("You cannot enable a webhook without selecting any
+// events"). A disabled one without events is still sent (see
+// TestCreateReportingWebhook).
+func TestCreateReportingWebhookRequiresEvents(t *testing.T) {
+	api, srv := importServerNeverCalled(t)
 	defer srv.Close()
 
-	webhook, err := api.CreateReportingWebhook(context.Background(), &customerio.CreateReportingWebhookRequest{Endpoint: "https://example.com/webhook"})
+	for _, events := range [][]string{nil, {}} {
+		webhook, err := api.CreateReportingWebhook(context.Background(), &customerio.CreateReportingWebhookRequest{
+			Endpoint: "https://example.com/webhook", Events: events, Name: "Deliveries",
+		})
+		checkParamError(t, err, "events")
+		if webhook != nil {
+			t.Errorf("expected no webhook, got %#v", webhook)
+		}
+	}
+}
+
+func TestCreateReportingWebhookError(t *testing.T) {
+	api, srv := importServer(t, http.StatusBadRequest, `{"meta":{"error":"You reached the maximum number of webhooks allowed"}}`, nil)
+	defer srv.Close()
+
+	webhook, err := api.CreateReportingWebhook(context.Background(), &customerio.CreateReportingWebhookRequest{Endpoint: "https://example.com/webhook", Events: []string{"email_sent"}})
 	if webhook != nil {
 		t.Errorf("expected no webhook, got %#v", webhook)
 	}
