@@ -446,7 +446,7 @@ Create a `customerio.SendSMSRequest` instance, and then use `(c *customerio.APIC
 ```go
 client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS));
 
-// To — the phone number (E.164) of your recipient.
+// To is the phone number (E.164) of your recipient.
 
 request := customerio.SendSMSRequest{
   TransactionalMessageID: "3",
