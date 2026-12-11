@@ -2,6 +2,14 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.24.1](https://github.com/customerio/go-customerio/compare/v3.24.0...v3.24.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* check required create fields before sending ([#164](https://github.com/customerio/go-customerio/issues/164)) ([a2daf7c](https://github.com/customerio/go-customerio/commit/a2daf7c1cb05b38a50f75f021f56fcf6ce58c6ed))
+* check required send and metric fields before sending ([#163](https://github.com/customerio/go-customerio/issues/163)) ([a3034f9](https://github.com/customerio/go-customerio/commit/a3034f9dcacc90476dcf287cd1f97a1b6a83db94))
+
 ## [3.24.0](https://github.com/customerio/go-customerio/compare/v3.23.0...v3.24.0) (2026-12-10)
 
 
