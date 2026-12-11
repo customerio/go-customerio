@@ -560,7 +560,7 @@ for {
 
 Without `StartTS` and `EndTS`, `GetTransactionalMessageDeliveries` returns the last 6 months of deliveries.
 
-The `APIClient` also reads a transactional message and its content, one variant per language, and updates that content. The updates change only the fields you set in `UpdateTransactionalContentRequest`, and later sends use the new content. Content made in Design Studio can't be changed this way, except an SMS through `UpdateTransactionalMessageContent`.
+The `APIClient` also reads a transactional message and its content, one variant per language, and updates that content. The updates change only the fields you set in `UpdateTransactionalContentRequest`, and later sends use the new content. Content made in Design Studio or the drag and drop editor can't be changed this way, except the body, sender and image of a Design Studio SMS.
 
 - `GetTransactionalMessage(ctx context.Context, transactionalID int) (*TransactionalMessage, error)`
 - `GetTransactionalMessageContents(ctx context.Context, transactionalID int) ([]TransactionalContent, error)`
