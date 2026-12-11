@@ -440,6 +440,81 @@ if err != nil {
 fmt.Println(body)
 ```
 
+## SMS
+Create a `customerio.SendSMSRequest` instance, and then use `(c *customerio.APIClient).SendSMS` to send your message. [Learn more about transactional messages and optional `SendSMSRequest` properties](https://customer.io/docs/transactional-api).
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS));
+
+// To is the phone number (E.164) of your recipient.
+
+request := customerio.SendSMSRequest{
+  TransactionalMessageID: "3",
+  To: "+15551234567",
+  MessageData: map[string]any{
+    "confirmation_code": "123456",
+  },
+  Identifiers: map[string]string{
+    "id": "example1",
+  },
+}
+
+body, err := client.SendSMS(context.Background(), &request)
+if err != nil {
+  // handle error
+}
+
+fmt.Println(body)
+```
+
+## In-app
+Create a `customerio.SendInAppRequest` instance, and then use `(c *customerio.APIClient).SendInApp` to send your message. The message goes to the devices of the person in `Identifiers`. [Learn more about transactional messages and optional `SendInAppRequest` properties](https://customer.io/docs/transactional-api).
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS));
+
+request := customerio.SendInAppRequest{
+  TransactionalMessageID: "3",
+  MessageData: map[string]any{
+    "name": "Person",
+  },
+  Identifiers: map[string]string{
+    "id": "example1",
+  },
+}
+
+body, err := client.SendInApp(context.Background(), &request)
+if err != nil {
+  // handle error
+}
+
+fmt.Println(body)
+```
+
+## Inbox
+Create a `customerio.SendInboxMessageRequest` instance, and then use `(c *customerio.APIClient).SendInboxMessage` to send your message. The message goes to the person in `Identifiers`. [Learn more about transactional messages and optional `SendInboxMessageRequest` properties](https://customer.io/docs/transactional-api).
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS));
+
+request := customerio.SendInboxMessageRequest{
+  TransactionalMessageID: "3",
+  MessageData: map[string]any{
+    "order_id": "ORD-5678",
+  },
+  Identifiers: map[string]string{
+    "id": "example1",
+  },
+}
+
+body, err := client.SendInboxMessage(context.Background(), &request)
+if err != nil {
+  // handle error
+}
+
+fmt.Println(body)
+```
+
 ## Reading transactional message deliveries and metrics
 
 The `APIClient` reads what a transactional message sent through the App API. List the messages with `ListTransactionalMessages`, then read one's metrics, link clicks and deliveries:
@@ -485,9 +560,29 @@ for {
 
 Without `StartTS` and `EndTS`, `GetTransactionalMessageDeliveries` returns the last 6 months of deliveries.
 
+The `APIClient` also reads a transactional message and its content, one variant per language, and updates that content. The updates change only the fields you set in `UpdateTransactionalContentRequest`, and later sends use the new content. Content made in Design Studio or the drag and drop editor can't be changed this way, except the body, sender and image of a Design Studio SMS.
+
+- `GetTransactionalMessage(ctx context.Context, transactionalID int) (*TransactionalMessage, error)`
+- `GetTransactionalMessageContents(ctx context.Context, transactionalID int) ([]TransactionalContent, error)`
+- `GetTransactionalMessageContent(ctx context.Context, transactionalID, contentID int) (*TransactionalContent, error)`
+- `GetTransactionalMessageLanguage(ctx context.Context, transactionalID int, language string) (*TransactionalContent, error)`
+- `UpdateTransactionalMessageContent(ctx context.Context, transactionalID, contentID int, req *UpdateTransactionalContentRequest) (*TransactionalContent, error)`
+- `UpdateTransactionalMessageLanguage(ctx context.Context, transactionalID int, language string, req *UpdateTransactionalContentRequest) (*TransactionalContent, error)`
+
 ## Triggering API Broadcasts
 
 Use `(c *customerio.APIClient).TriggerBroadcast` to trigger a broadcast campaign. [Learn more about triggering a broadcast here](https://docs.customer.io/journeys/api-triggered-broadcasts/) via the App API.
+
+The `APIClient` also reads your API-triggered broadcasts, their actions and their metrics:
+
+- `ListBroadcasts(ctx context.Context) ([]Broadcast, error)`
+- `GetBroadcast(ctx context.Context, broadcastID int) (*Broadcast, error)`
+- `GetBroadcastAction(ctx context.Context, broadcastID, actionID int) (*BroadcastAction, error)`
+- `GetBroadcastActionLanguage(ctx context.Context, broadcastID, actionID int, language string) (*BroadcastAction, error)`
+- `GetBroadcastMetrics(ctx context.Context, broadcastID int, opts MetricsOptions) (*MetricsReport, error)`
+- `GetBroadcastMetricsLinks(ctx context.Context, broadcastID int, opts LinkMetricsOptions) ([]LinkMetrics, error)`
+- `GetBroadcastActionMetrics(ctx context.Context, broadcastID, actionID int, opts ActionMetricsOptions) (*MetricsReport, error)`
+- `GetBroadcastActionMetricsLinks(ctx context.Context, broadcastID, actionID int, opts LinkMetricsOptions) ([]LinkMetrics, error)`
 
 ### Segment-based broadcast
 
@@ -642,7 +737,7 @@ Add customers to a manual segment by segment ID. Pass `customerio.WithSegmentIDT
 // opts (optional)      - SegmentOption values, e.g. WithSegmentIDType to choose
 //                        between "id" (default), "email", or "cio_id".
 
-if err := track.AddPeopleToSegment(7, []string{"5", "6", "7"}); err != nil {
+if err := track.AddPeopleToSegment(context.Background(), 7, []string{"5", "6", "7"}); err != nil {
   // handle error
 }
 ```
@@ -650,9 +745,9 @@ if err := track.AddPeopleToSegment(7, []string{"5", "6", "7"}); err != nil {
 To interpret the supplied ids as email addresses or `cio_id`s, pass `WithSegmentIDType`:
 
 ```go
-if err := track.AddPeopleToSegment(7,
+if err := track.AddPeopleToSegment(context.Background(), 7,
   []string{"alice@example.com", "bob@example.com"},
-  customerio.WithSegmentIDType(customerio.IdentifierTypeEmail)
+  customerio.WithSegmentIDType(customerio.IdentifierTypeEmail),
 ); err != nil {
   // handle error
 }
@@ -669,7 +764,7 @@ Remove customers from a manual segment by segment ID. Pass `customerio.WithSegme
 // opts (optional)      - SegmentOption values, e.g. WithSegmentIDType to choose
 //                        between "id" (default), "email", or "cio_id".
 
-if err := track.RemovePeopleFromSegment(7, []string{"5", "6"}); err != nil {
+if err := track.RemovePeopleFromSegment(context.Background(), 7, []string{"5", "6"}); err != nil {
   // handle error
 }
 ```
@@ -677,9 +772,9 @@ if err := track.RemovePeopleFromSegment(7, []string{"5", "6"}); err != nil {
 To interpret the supplied ids as email addresses or `cio_id`s, pass `WithSegmentIDType`:
 
 ```go
-if err := track.RemovePeopleFromSegment(7,
+if err := track.RemovePeopleFromSegment(context.Background(), 7,
   []string{"alice@example.com", "bob@example.com"},
-  customerio.WithSegmentIDType(customerio.IdentifierTypeEmail)
+  customerio.WithSegmentIDType(customerio.IdentifierTypeEmail),
 ); err != nil {
   // handle error
 }
@@ -1857,7 +1952,7 @@ if err := cdp.Batch(ctx,
 `NewPipelinesClient` takes `WithRegion`, `WithHTTPClient`, `WithUserAgent` and `WithURL` (the host, without `/v1`; it must start with `https://` with an API key), plus two options of its own: `WithPipelinesStrictMode` sends `X-Strict-Mode: 1`, so the API answers a bad call with an error status instead of accepting and dropping it, and `WithPipelinesDefaultContext` sets `Context` fields merged under every call's, the call's own fields winning. A non-2xx answer comes back as a `*customerio.CustomerIOError`.
 
 ## Context Support
-There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. For example with sending an event:
+There are additional API methods that support passing a context that satisfies the `context.Context` interface to allow better control over dispatched requests. `Identify`, `Track`, `TrackAnonymous`, `Delete`, `AddDevice`, `DeleteDevice`, `Suppress`, `Unsuppress` and `MergeCustomers` each have a `...Ctx` variant that takes a `context.Context` first: `IdentifyCtx`, `TrackCtx`, `TrackAnonymousCtx`, `DeleteCtx`, `AddDeviceCtx`, `DeleteDeviceCtx`, `SuppressCtx`, `UnsuppressCtx` and `MergeCustomersCtx`. The other Track methods and every `APIClient` method take a `context.Context` as their first argument. For example with sending an event:
 ```go
 // Create an instance of the Customer.io Track API client
 track := customerio.NewTrackClient(siteID, trackAPIKey, customerio.WithRegion(customerio.RegionUS))
