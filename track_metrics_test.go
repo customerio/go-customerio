@@ -39,14 +39,14 @@ func TestReportMetricLeavesOutEmptyFields(t *testing.T) {
 	client, got, srv := trackAPIServer(t, http.StatusOK, "")
 	defer srv.Close()
 
-	err := client.ReportMetric(context.Background(), &customerio.ReportMetricRequest{DeliveryID: "dgOq0QQBAA"})
+	err := client.ReportMetric(context.Background(), &customerio.ReportMetricRequest{DeliveryID: "dgOq0QQBAA", Metric: "opened"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(*got) != 1 {
 		t.Fatalf("expected 1 request, got %d", len(*got))
 	}
-	checkJSONBody(t, (*got)[0], `{"delivery_id":"dgOq0QQBAA"}`)
+	checkJSONBody(t, (*got)[0], `{"delivery_id":"dgOq0QQBAA","metric":"opened"}`)
 
 	err = client.ReportMetric(context.Background(), &customerio.ReportMetricRequest{
 		DeliveryID: "dgOq0QQBAA",
@@ -66,6 +66,20 @@ func TestReportMetricParams(t *testing.T) {
 
 	checkParamError(t, client.ReportMetric(ctx, nil), "req")
 	checkParamError(t, client.ReportMetric(ctx, &customerio.ReportMetricRequest{Metric: "opened"}), "DeliveryID")
+	if len(*got) != 0 {
+		t.Errorf("expected no request, got %d", len(*got))
+	}
+}
+
+// TestReportMetricRequiresMetric checks that a metric-less report fails with
+// a ParamError before anything is sent: the API refuses it with a 400
+// ("metric is required.").
+func TestReportMetricRequiresMetric(t *testing.T) {
+	client, got, srv := trackAPIServer(t, http.StatusOK, "")
+	defer srv.Close()
+
+	err := client.ReportMetric(context.Background(), &customerio.ReportMetricRequest{DeliveryID: "dgOq0QQBAA", Recipient: "jane@example.com"})
+	checkParamError(t, err, "metric")
 	if len(*got) != 0 {
 		t.Errorf("expected no request, got %d", len(*got))
 	}

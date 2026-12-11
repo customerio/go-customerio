@@ -489,3 +489,88 @@ func TestSendRequestOptionalFields(t *testing.T) {
 		})
 	}
 }
+
+// TestSendRequiresTransactionalMessageID checks that a push, SMS, WhatsApp,
+// in-app or inbox send without TransactionalMessageID fails with a
+// ParamError before anything is sent: the API refuses those with a 400
+// (Missing required field: "transactional_message_id").
+func TestSendRequiresTransactionalMessageID(t *testing.T) {
+	api, srv := transactionalAPIServerNeverCalled(t)
+	defer srv.Close()
+	ctx := context.Background()
+	ids := map[string]string{"id": "customer_1"}
+
+	push, err := api.SendPush(ctx, &customerio.SendPushRequest{Identifiers: ids, Title: "hi"})
+	checkParamError(t, err, "transactional_message_id")
+	if push != nil {
+		t.Errorf("expected no response, got %#v", push)
+	}
+	_, err = api.SendSMS(ctx, &customerio.SendSMSRequest{Identifiers: ids, To: "+15555550100"})
+	checkParamError(t, err, "transactional_message_id")
+	_, err = api.SendWhatsApp(ctx, &customerio.SendWhatsAppRequest{Identifiers: ids})
+	checkParamError(t, err, "transactional_message_id")
+	_, err = api.SendInApp(ctx, &customerio.SendInAppRequest{Identifiers: ids})
+	checkParamError(t, err, "transactional_message_id")
+	_, err = api.SendInboxMessage(ctx, &customerio.SendInboxMessageRequest{Identifiers: ids})
+	checkParamError(t, err, "transactional_message_id")
+}
+
+// TestSendWithTransactionalMessageIDBodyUnchanged checks that a send that
+// sets TransactionalMessageID goes out exactly as before, and that email,
+// which can be sent without a template, still sends without one.
+func TestSendWithTransactionalMessageIDBodyUnchanged(t *testing.T) {
+	ctx := context.Background()
+	ids := map[string]string{"id": "customer_1"}
+	cases := []struct {
+		name string
+		path string
+		want string
+		send func(api *customerio.APIClient) error
+	}{
+		{"push", "/v1/send/push", `{"transactional_message_id":"7","identifiers":{"id":"customer_1"},"title":"hi"}`, func(api *customerio.APIClient) error {
+			_, err := api.SendPush(ctx, &customerio.SendPushRequest{TransactionalMessageID: "7", Identifiers: ids, Title: "hi"})
+			return err
+		}},
+		{"sms", "/v1/send/sms", `{"transactional_message_id":"7","identifiers":{"id":"customer_1"},"to":"+15555550100"}`, func(api *customerio.APIClient) error {
+			_, err := api.SendSMS(ctx, &customerio.SendSMSRequest{TransactionalMessageID: "7", Identifiers: ids, To: "+15555550100"})
+			return err
+		}},
+		{"whatsapp", "/v1/send/whatsapp", `{"transactional_message_id":"order_shipped","identifiers":{"id":"customer_1"}}`, func(api *customerio.APIClient) error {
+			_, err := api.SendWhatsApp(ctx, &customerio.SendWhatsAppRequest{TransactionalMessageID: "order_shipped", Identifiers: ids})
+			return err
+		}},
+		{"in_app", "/v1/send/in_app", `{"transactional_message_id":"7","identifiers":{"id":"customer_1"}}`, func(api *customerio.APIClient) error {
+			_, err := api.SendInApp(ctx, &customerio.SendInAppRequest{TransactionalMessageID: "7", Identifiers: ids})
+			return err
+		}},
+		{"inbox", "/v1/send/inbox_message", `{"transactional_message_id":"7","identifiers":{"id":"customer_1"}}`, func(api *customerio.APIClient) error {
+			_, err := api.SendInboxMessage(ctx, &customerio.SendInboxMessageRequest{TransactionalMessageID: "7", Identifiers: ids})
+			return err
+		}},
+		{"email without a template", "/v1/send/email", `{"identifiers":{"id":"customer_1"},"from":"from@example.com","to":"to@example.com","subject":"hi","body":"hello"}`, func(api *customerio.APIClient) error {
+			_, err := api.SendEmail(ctx, &customerio.SendEmailRequest{Identifiers: ids, From: "from@example.com", To: "to@example.com", Subject: "hi", Body: "hello"})
+			return err
+		}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			calls := 0
+			api, srv := transactionalAPIServer(t, http.StatusOK, `{"delivery_id":"ABCDEFG","queued_at":1500111111}`, func(req *http.Request, body []byte) {
+				calls++
+				if req.Method != "POST" || req.URL.Path != c.path {
+					t.Errorf("unexpected request %s %s", req.Method, req.URL.Path)
+				}
+				if string(body) != c.want {
+					t.Errorf("body changed\nwant %s\ngot  %s", c.want, body)
+				}
+			})
+			defer srv.Close()
+			if err := c.send(api); err != nil {
+				t.Fatal(err)
+			}
+			if calls != 1 {
+				t.Errorf("expected 1 request, got %d", calls)
+			}
+		})
+	}
+}

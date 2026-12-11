@@ -14,6 +14,7 @@ import (
 
 func TestSendPush(t *testing.T) {
 	pushRequest := &customerio.SendPushRequest{
+		TransactionalMessageID: "44",
 		Identifiers: map[string]string{
 			"id": "customer_1",
 		},
@@ -72,6 +73,7 @@ func TestSendPushError(t *testing.T) {
 	api.URL = srv.URL
 
 	resp, err := api.SendPush(context.Background(), &customerio.SendPushRequest{
+		TransactionalMessageID: "44",
 		Identifiers: map[string]string{
 			"id": "customer_1",
 		},
