@@ -60,6 +60,13 @@ type Newsletter struct {
 	// RecipientFileError explains why the recipient file failed, when
 	// RecipientFileStatus is "error".
 	RecipientFileError string `json:"recipient_file_error,omitempty"`
+	// TriggerMode is "api" for a repeatable send that you trigger through the
+	// API, and "none" for a one-time send.
+	TriggerMode string `json:"trigger_mode"`
+	// TriggerActivatedAt is when the repeatable send was activated with
+	// ActivateNewsletter, as a unix timestamp in seconds. It is nil for a
+	// one-time send and until a repeatable send is activated.
+	TriggerActivatedAt *int64 `json:"trigger_activated_at"`
 }
 
 // NewsletterPage is one page of one-time sends.

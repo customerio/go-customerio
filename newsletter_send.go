@@ -30,6 +30,14 @@ type CreateNewsletterRequest struct {
 	// ScheduleNewsletter.
 	RecipientFileURL string `json:"recipient_file_url,omitempty"`
 
+	// TriggerMode is "none" (the default, used when empty) for a one-time
+	// send, or "api" to create a repeatable send that you trigger through the
+	// API. The API does not activate a repeatable send when it is created:
+	// call ActivateNewsletter, then TriggerNewsletter. SendNewsletter and
+	// ScheduleNewsletter answer 400 for a repeatable send. The API refuses any
+	// other value with a 400. Empty is not sent.
+	TriggerMode string `json:"trigger_mode,omitempty"`
+
 	// SendNow sends the one-time send to its audience right after it is
 	// created. It can't be set with ScheduledAt. With neither, the one-time
 	// send is created as a draft.
