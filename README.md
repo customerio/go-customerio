@@ -1369,6 +1369,47 @@ if err := client.DeleteNewsletter(context.Background(), newsletter.ID); err != n
 
 `ScheduledAt` is always sent, so the zero value deschedules; any other value needs a `Timezone`. `SendNewsletter` takes an optional `SendNewsletterRequest` (a send window and a rate limit) or nil, and answers 400 when the one-time send was already sent.
 
+### Creating and activating a repeatable send
+
+A repeatable send (a "newsletter" in the API) is created with `CreateNewsletter` and a `TriggerMode` of `"api"`. The API does not activate it when it is created: `ActivateNewsletter` activates it, and returns it with `TriggerActivatedAt` set, so that `TriggerNewsletter` can trigger it. Activating sends nothing: the repeatable send sends only when it is triggered. `SendNewsletter` and `ScheduleNewsletter` answer 400 for a repeatable send. On every `Newsletter`, `TriggerMode` is `"api"` for a repeatable send and `"none"` for a one-time send, and `TriggerActivatedAt` is nil until a repeatable send is activated.
+
+```go
+client := customerio.NewAPIClient("<extapikey>", customerio.WithRegion(customerio.RegionUS))
+
+newsletter, err := client.CreateNewsletter(context.Background(), &customerio.CreateNewsletterRequest{
+  Name:        "Order shipped",
+  Type:        "email",
+  TriggerMode: "api",
+  Recipients: map[string]any{
+    "and": []any{map[string]any{"or": []any{map[string]any{"segment": map[string]any{"id": 7}}}}},
+  },
+  Subject: "Your order is on its way",
+  Body:    "<p>{{trigger.order_id}} has shipped.</p>",
+  FromID:  2,
+})
+if err != nil {
+  // handle error
+}
+
+active, err := client.ActivateNewsletter(context.Background(), newsletter.ID)
+if err != nil {
+  // handle error
+}
+fmt.Println(*active.TriggerActivatedAt)
+
+// Sends the repeatable send to one person.
+resp, err := client.TriggerNewsletter(context.Background(), newsletter.ID, &customerio.TriggerNewsletterRequest{
+  IDs:  []string{"id1"},
+  Data: map[string]any{"order_id": "A-100"},
+})
+if err != nil {
+  // handle error
+}
+fmt.Println(resp.ID)
+```
+
+The repeatable send needs a valid channel, at least one template and a sender. The API answers 400 when it was not created with a `TriggerMode` of `"api"`, is already active or canceled, or uses a setting that repeatable sends do not support; 402 when the workspace's Flex wallet cannot pay for the send; and 404 when it does not exist.
+
 ### Triggering a repeatable send
 
 `TriggerNewsletter` triggers a repeatable send (a "newsletter" in the API) and returns the trigger ID; `CancelNewsletterTrigger` cancels that trigger. The repeatable send must be active and not paused, or the API answers 400. A `TriggerNewsletterRequest` takes at most one audience: `Recipients`, `IDs`, `Emails`, `Phones`, `PerUserData` or `DataFileURL`. With none, the trigger goes to the people who match the conditions of the repeatable send. It also takes `Data` for liquid (`{{trigger.<property>}}`), a `Filter` to narrow the audience, the `IDIgnoreMissing`, `Email*` and `Phone*` flags, and `ScheduledAt`, `ExpiresAfter` and `RateLimit`.
