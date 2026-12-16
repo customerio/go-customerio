@@ -2,6 +2,13 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.25.0](https://github.com/customerio/go-customerio/compare/v3.24.1...v3.25.0) (2026-12-16)
+
+
+### Features
+
+* **newsletters:** activate a repeatable send ([#168](https://github.com/customerio/go-customerio/issues/168)) ([b076ca9](https://github.com/customerio/go-customerio/commit/b076ca9f34f740214b1ee3807621e922d9ff0a84))
+
 ## [3.24.1](https://github.com/customerio/go-customerio/compare/v3.24.0...v3.24.1) (2026-12-11)
 
 
