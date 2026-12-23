@@ -12,7 +12,7 @@
 
 # Customer.io Journeys Go Client
 
-A Go client library for the [Customer.io Journeys Track API](https://customer.io/docs/api/track). If you're new to Customer.io, we recommend that you integrate with our [Data Pipelines Go client](https://github.com/customerio/cdp-analytics-go) instead.
+A Go client library for the [Customer.io Journeys Track API](https://customer.io/docs/api/track). If you send data only to Customer.io, use this library's Track API client, as [About Customer.io's APIs](https://docs.customer.io/integrations/api/customerio-apis/) recommends. If you also send your data to other destinations, use the Pipelines API instead, through this library's [`PipelinesClient`](#sending-data-to-the-pipelines-api) or our [Data Pipelines Go client](https://github.com/customerio/cdp-analytics-go).
 
 ## Installation
 
