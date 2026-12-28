@@ -154,6 +154,77 @@ func TestStartLiveNotificationSendsOneIdentifier(t *testing.T) {
 	}
 }
 
+// TestStartLiveNotificationSendsInstanceID checks that a start with its own
+// InstanceID sends it as instance_id and returns the ID the API answers with.
+func TestStartLiveNotificationSendsInstanceID(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"instance_id":"` + testLiveNotificationID + `","identifiers":{"id":"5"},"notification_type":"com.example.delivery",` +
+			`"attributes":{"order":"1001"},"content_state":{"status":"Packed"}}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/start", want)
+	})
+	defer srv.Close()
+
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		InstanceID:       testLiveNotificationID,
+		Identifiers:      customerio.LiveNotificationIdentifiers{ID: "5"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &customerio.LiveNotificationInstance{InstanceID: testLiveNotificationID}
+	if !reflect.DeepEqual(inst, want) {
+		t.Errorf("want %#v got %#v", want, inst)
+	}
+}
+
+// TestStartLiveNotificationOmitsEmptyInstanceID checks that a start without
+// an InstanceID sends no instance_id key at all, so the body is the same as
+// before the field existed and the API generates the ID.
+func TestStartLiveNotificationOmitsEmptyInstanceID(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"identifiers":{"id":"5"},"notification_type":"com.example.delivery",` +
+			`"attributes":{"order":"1001"},"content_state":{"status":"Packed"}}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/start", want)
+	})
+	defer srv.Close()
+
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		Identifiers:      customerio.LiveNotificationIdentifiers{ID: "5"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inst.InstanceID != testLiveNotificationID {
+		t.Errorf("expected the generated instance ID, got %q", inst.InstanceID)
+	}
+}
+
+// TestStartLiveNotificationInstanceIDConflict checks that the API's 409 for an
+// InstanceID already used for another person or notification type comes
+// back as a *CustomerIOError.
+func TestStartLiveNotificationInstanceIDConflict(t *testing.T) {
+	api, srv := importServer(t, http.StatusConflict, `{"errors":[{"detail":"instance_id is already used","status":"409"}]}`, nil)
+	defer srv.Close()
+
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		InstanceID:       testLiveNotificationID,
+		Identifiers:      customerio.LiveNotificationIdentifiers{ID: "6"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+	})
+	checkStatusError(t, err, http.StatusConflict)
+	if inst != nil {
+		t.Errorf("expected nil instance, got %#v", inst)
+	}
+}
+
 func TestStartLiveNotificationError(t *testing.T) {
 	api, srv := importServer(t, http.StatusNotFound, `{"meta":{"error":"cannot find customer"}}`, nil)
 	defer srv.Close()

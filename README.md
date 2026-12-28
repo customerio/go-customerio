@@ -1802,6 +1802,8 @@ fmt.Println(status.State) // active, ended, expired or failed
 
 Set exactly one of `ID`, `Email`, `Phone` or `Internal` (the person's cio_id without the `cio_` prefix) in `Identifiers`; the person must already exist. On iOS a start is a push-to-start (iOS 17.2 or later): the device needs a push-to-start token for the notification type, and the request needs a `PushPayload` alert with a title and body. On Android it's an FCM data message the SDK renders. Without a `PushPayload`, an update or end is silent. A recently started activity can answer `404` from `GetLiveNotification` until it's processed.
 
+To make a start safe to retry, set `InstanceID` to your own [ULID](https://github.com/ulid/spec), generated in the last 24 hours and new for each person and activity. Repeating a start with the same `InstanceID` returns that ID and doesn't start a second activity; using it for another person or notification type gets a `409`. Leave it empty and Customer.io generates one. `Expiration` can be at most 8 hours from now, and an activity without one expires 8 hours after it starts.
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
