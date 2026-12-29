@@ -225,6 +225,54 @@ func TestStartLiveNotificationInstanceIDConflict(t *testing.T) {
 	}
 }
 
+// TestStartLiveNotificationSendsStaleDate checks that a start with a
+// StaleDate sends it as stale_date, in seconds, after expiration.
+func TestStartLiveNotificationSendsStaleDate(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"identifiers":{"id":"5"},"notification_type":"com.example.delivery",` +
+			`"attributes":{"order":"1001"},"content_state":{"status":"Packed"},"expiration":1767232800,"stale_date":1767227400}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/start", want)
+	})
+	defer srv.Close()
+
+	staleAt := int64(1767227400)
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		Identifiers:      customerio.LiveNotificationIdentifiers{ID: "5"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+		Expiration:       1767232800,
+		StaleDate:        &staleAt,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &customerio.LiveNotificationInstance{InstanceID: testLiveNotificationID}
+	if !reflect.DeepEqual(inst, want) {
+		t.Errorf("want %#v got %#v", want, inst)
+	}
+}
+
+// TestStartLiveNotificationStaleDateRefused checks that the API's 400 for a
+// StaleDate that isn't in the future comes back as a *CustomerIOError.
+func TestStartLiveNotificationStaleDateRefused(t *testing.T) {
+	api, srv := importServer(t, http.StatusBadRequest, `{"errors":[{"detail":"stale_date must be in the future","status":"400"}]}`, nil)
+	defer srv.Close()
+
+	past := int64(1)
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		Identifiers:      customerio.LiveNotificationIdentifiers{ID: "5"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+		StaleDate:        &past,
+	})
+	checkStatusError(t, err, http.StatusBadRequest)
+	if inst != nil {
+		t.Errorf("expected nil instance, got %#v", inst)
+	}
+}
+
 func TestStartLiveNotificationError(t *testing.T) {
 	api, srv := importServer(t, http.StatusNotFound, `{"meta":{"error":"cannot find customer"}}`, nil)
 	defer srv.Close()
@@ -290,6 +338,68 @@ func TestUpdateLiveNotificationError(t *testing.T) {
 	inst, err := api.UpdateLiveNotification(context.Background(), &customerio.UpdateLiveNotificationRequest{
 		InstanceID:   "not-a-ulid",
 		ContentState: map[string]any{"status": "Late"},
+	})
+	checkStatusError(t, err, http.StatusBadRequest)
+	if inst != nil {
+		t.Errorf("expected nil instance, got %#v", inst)
+	}
+}
+
+// TestUpdateLiveNotificationSendsStaleDate checks that an update with a
+// StaleDate sends it as stale_date, in seconds.
+func TestUpdateLiveNotificationSendsStaleDate(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"instance_id":"` + testLiveNotificationID + `","content_state":{"status":"Out for delivery"},` +
+			`"deep_link":"example://orders/1001","stale_date":1767227400}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/update", want)
+	})
+	defer srv.Close()
+
+	staleAt := int64(1767227400)
+	inst, err := api.UpdateLiveNotification(context.Background(), &customerio.UpdateLiveNotificationRequest{
+		InstanceID:   testLiveNotificationID,
+		ContentState: map[string]any{"status": "Out for delivery"},
+		DeepLink:     "example://orders/1001",
+		StaleDate:    &staleAt,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inst == nil || inst.InstanceID != testLiveNotificationID {
+		t.Errorf("unexpected instance: %#v", inst)
+	}
+}
+
+// TestUpdateLiveNotificationSendsZeroStaleDate checks that a StaleDate
+// pointing at 0, a time already past, is sent rather than dropped as empty.
+func TestUpdateLiveNotificationSendsZeroStaleDate(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"instance_id":"` + testLiveNotificationID + `","content_state":{"status":"Late"},"stale_date":0}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/update", want)
+	})
+	defer srv.Close()
+
+	zero := int64(0)
+	if _, err := api.UpdateLiveNotification(context.Background(), &customerio.UpdateLiveNotificationRequest{
+		InstanceID:   testLiveNotificationID,
+		ContentState: map[string]any{"status": "Late"},
+		StaleDate:    &zero,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestUpdateLiveNotificationStaleDateRefused checks that the API's 400 for a
+// StaleDate out of range comes back as a *CustomerIOError.
+func TestUpdateLiveNotificationStaleDateRefused(t *testing.T) {
+	api, srv := importServer(t, http.StatusBadRequest, `{"errors":[{"detail":"stale_date must be a unix timestamp (seconds) no more than 8h0m0s from now","status":"400"}]}`, nil)
+	defer srv.Close()
+
+	ms := int64(1767227400000)
+	inst, err := api.UpdateLiveNotification(context.Background(), &customerio.UpdateLiveNotificationRequest{
+		InstanceID:   testLiveNotificationID,
+		ContentState: map[string]any{"status": "Late"},
+		StaleDate:    &ms,
 	})
 	checkStatusError(t, err, http.StatusBadRequest)
 	if inst != nil {
