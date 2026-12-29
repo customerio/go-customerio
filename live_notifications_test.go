@@ -154,6 +154,51 @@ func TestStartLiveNotificationSendsOneIdentifier(t *testing.T) {
 	}
 }
 
+// TestStartLiveNotificationSendsCioID checks that a start with only CioID set
+// passes the identifiers check and sends the value as given under cio_id,
+// with no internal key.
+func TestStartLiveNotificationSendsCioID(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"identifiers":{"cio_id":"03000001"},"notification_type":"com.example.delivery",` +
+			`"attributes":{"order":"1001"},"content_state":{"status":"Packed"}}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/start", want)
+	})
+	defer srv.Close()
+
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		Identifiers:      customerio.LiveNotificationIdentifiers{CioID: "03000001"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &customerio.LiveNotificationInstance{InstanceID: testLiveNotificationID}
+	if !reflect.DeepEqual(inst, want) {
+		t.Errorf("want %#v got %#v", want, inst)
+	}
+}
+
+// TestStartLiveNotificationCioIDRefused checks that the API's 400 for a
+// CioID it can't read, like one with the "cio_" prefix, comes back as a
+// *CustomerIOError.
+func TestStartLiveNotificationCioIDRefused(t *testing.T) {
+	api, srv := importServer(t, http.StatusBadRequest, `{"errors":[{"detail":"invalid cio_id identifier \"cio_03000001\"","status":"400"}]}`, nil)
+	defer srv.Close()
+
+	inst, err := api.StartLiveNotification(context.Background(), &customerio.StartLiveNotificationRequest{
+		Identifiers:      customerio.LiveNotificationIdentifiers{CioID: "cio_03000001"},
+		NotificationType: "com.example.delivery",
+		Attributes:       map[string]any{"order": "1001"},
+		ContentState:     map[string]any{"status": "Packed"},
+	})
+	checkStatusError(t, err, http.StatusBadRequest)
+	if inst != nil {
+		t.Errorf("expected nil instance, got %#v", inst)
+	}
+}
+
 // TestStartLiveNotificationSendsInstanceID checks that a start with its own
 // InstanceID sends it as instance_id and returns the ID the API answers with.
 func TestStartLiveNotificationSendsInstanceID(t *testing.T) {
