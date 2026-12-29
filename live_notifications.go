@@ -132,6 +132,13 @@ type EndLiveNotificationRequest struct {
 	PushPayload *LiveNotificationPushPayload `json:"push_payload,omitempty"`
 	// DeepLink is a link to open when the person taps the activity.
 	DeepLink string `json:"deep_link,omitempty"`
+	// DismissalDate is when iOS removes the ended activity from the Lock
+	// Screen, as a unix timestamp in seconds, up to 4 hours in the future.
+	// Point it at 0 or a time in the past to remove it right away. Nil is
+	// not sent: iOS decides when to remove it, and it can stay for up to 4
+	// hours. Android ignores it. A negative value, or one more than 4 hours
+	// ahead (such as a timestamp in milliseconds), gets a 400.
+	DismissalDate *int64 `json:"dismissal_date,omitempty"`
 }
 
 // LiveNotificationInstance is returned by StartLiveNotification,
@@ -254,8 +261,9 @@ func (c *APIClient) UpdateLiveNotification(ctx context.Context, req *UpdateLiveN
 
 // EndLiveNotification ends a running activity, optionally with a final
 // content state to show, by sending a POST to /v1/live_notifications/end. On
-// iOS, the system dismisses the activity from the Lock Screen. An instance
-// ID that isn't a valid ULID gets a 400, a *CustomerIOError.
+// iPhone, the final content can stay on the Lock Screen for up to 4 hours;
+// set DismissalDate to choose when iOS removes it. An instance ID that isn't
+// a valid ULID gets a 400, a *CustomerIOError.
 func (c *APIClient) EndLiveNotification(ctx context.Context, req *EndLiveNotificationRequest) (*LiveNotificationInstance, error) {
 	if req == nil {
 		return nil, ParamError{Param: "req"}

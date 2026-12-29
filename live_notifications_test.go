@@ -331,6 +331,87 @@ func TestEndLiveNotificationBare(t *testing.T) {
 	}
 }
 
+// TestEndLiveNotificationSendsDismissalDate checks that an end with a
+// DismissalDate sends it as dismissal_date, in seconds.
+func TestEndLiveNotificationSendsDismissalDate(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"instance_id":"` + testLiveNotificationID + `","content_state":{"status":"Delivered"},"dismissal_date":1767225600}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/end", want)
+	})
+	defer srv.Close()
+
+	dismissAt := int64(1767225600)
+	inst, err := api.EndLiveNotification(context.Background(), &customerio.EndLiveNotificationRequest{
+		InstanceID:    testLiveNotificationID,
+		ContentState:  map[string]any{"status": "Delivered"},
+		DismissalDate: &dismissAt,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := &customerio.LiveNotificationInstance{InstanceID: testLiveNotificationID}
+	if !reflect.DeepEqual(inst, want) {
+		t.Errorf("want %#v got %#v", want, inst)
+	}
+}
+
+// TestEndLiveNotificationSendsZeroDismissalDate checks that a DismissalDate
+// pointing at 0, which removes the activity right away, is sent rather than
+// dropped as empty.
+func TestEndLiveNotificationSendsZeroDismissalDate(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"instance_id":"` + testLiveNotificationID + `","dismissal_date":0}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/end", want)
+	})
+	defer srv.Close()
+
+	zero := int64(0)
+	if _, err := api.EndLiveNotification(context.Background(), &customerio.EndLiveNotificationRequest{
+		InstanceID:    testLiveNotificationID,
+		DismissalDate: &zero,
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestEndLiveNotificationOmitsNilDismissalDate checks that an end without a
+// DismissalDate sends no dismissal_date key at all, so the body is the same
+// as before the field existed.
+func TestEndLiveNotificationOmitsNilDismissalDate(t *testing.T) {
+	api, srv := importServer(t, http.StatusOK, `{"instance_id":"`+testLiveNotificationID+`"}`, func(req *http.Request, body []byte) {
+		want := `{"instance_id":"` + testLiveNotificationID + `","content_state":{"status":"Delivered"},` +
+			`"attributes":{"header":"Order 1001"},"deep_link":"example://orders/1001"}`
+		expectLiveNotificationPost(t, req, body, "/v1/live_notifications/end", want)
+	})
+	defer srv.Close()
+
+	if _, err := api.EndLiveNotification(context.Background(), &customerio.EndLiveNotificationRequest{
+		InstanceID:   testLiveNotificationID,
+		ContentState: map[string]any{"status": "Delivered"},
+		Attributes:   map[string]any{"header": "Order 1001"},
+		DeepLink:     "example://orders/1001",
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TestEndLiveNotificationDismissalDateRefused checks that the API's 400 for a
+// DismissalDate out of range comes back as a *CustomerIOError.
+func TestEndLiveNotificationDismissalDateRefused(t *testing.T) {
+	api, srv := importServer(t, http.StatusBadRequest, `{"errors":[{"detail":"dismissal_date must be a unix timestamp (seconds) no more than 4h0m0s from now","status":"400"}]}`, nil)
+	defer srv.Close()
+
+	ms := int64(1767225600000)
+	inst, err := api.EndLiveNotification(context.Background(), &customerio.EndLiveNotificationRequest{
+		InstanceID:    testLiveNotificationID,
+		DismissalDate: &ms,
+	})
+	checkStatusError(t, err, http.StatusBadRequest)
+	if inst != nil {
+		t.Errorf("expected nil instance, got %#v", inst)
+	}
+}
+
 func TestEndLiveNotificationError(t *testing.T) {
 	api, srv := importServer(t, http.StatusForbidden, `{"meta":{"error":"forbidden"}}`, nil)
 	defer srv.Close()
