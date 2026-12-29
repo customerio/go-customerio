@@ -5,8 +5,9 @@ import (
 )
 
 // LiveNotificationIdentifiers identifies the person to start a live
-// notification for. Set exactly one field; empty fields are not sent. The
-// person must already exist: anonymous profiles can't be targeted.
+// notification for. Set exactly one of ID, Email, Phone or CioID; empty
+// fields are not sent. The person must already exist: anonymous profiles
+// can't be targeted.
 type LiveNotificationIdentifiers struct {
 	// ID is the person's id attribute.
 	ID string `json:"id,omitempty"`
@@ -14,13 +15,18 @@ type LiveNotificationIdentifiers struct {
 	Email string `json:"email,omitempty"`
 	// Phone is the person's phone number.
 	Phone string `json:"phone,omitempty"`
-	// Internal is the person's cio_id without the "cio_" prefix. The API
-	// answers 400 for a prefixed value.
+	// CioID is the unique identifier Customer.io sets for the person, their
+	// cio_id, like "03000001", without the "cio_" prefix other endpoints
+	// use. The API answers 400 for a prefixed value.
+	CioID string `json:"cio_id,omitempty"`
+	// Internal is the older name for CioID, sent as "internal". The API
+	// still accepts it; prefer CioID. It takes the person's cio_id without
+	// the "cio_" prefix, and the API answers 400 for a prefixed value.
 	Internal string `json:"internal,omitempty"`
 }
 
 func (i LiveNotificationIdentifiers) empty() bool {
-	return i.ID == "" && i.Email == "" && i.Phone == "" && i.Internal == ""
+	return i.ID == "" && i.Email == "" && i.Phone == "" && i.CioID == "" && i.Internal == ""
 }
 
 // LiveNotificationAlert is the alert shown with a live notification start,
