@@ -1804,6 +1804,17 @@ Set exactly one of `ID`, `Email`, `Phone` or `Internal` (the person's cio_id wit
 
 To make a start safe to retry, set `InstanceID` to your own [ULID](https://github.com/ulid/spec), generated in the last 24 hours and new for each person and activity. Repeating a start with the same `InstanceID` returns that ID and doesn't start a second activity; using it for another person or notification type gets a `409`. Leave it empty and Customer.io generates one. `Expiration` can be at most 8 hours from now, and an activity without one expires 8 hours after it starts.
 
+On iPhone, an ended activity's final content can stay on the Lock Screen for up to 4 hours. To choose when iOS removes it, point `DismissalDate` at a unix timestamp in seconds, up to 4 hours from now; `0` or a time in the past removes it right away. Leave it nil and iOS decides. Android ignores it. A negative value, or one more than 4 hours ahead (such as a timestamp in milliseconds), gets a `400`.
+
+```go
+dismissAt := time.Now().Add(15 * time.Minute).Unix()
+_, err = client.EndLiveNotification(ctx, &customerio.EndLiveNotificationRequest{
+  InstanceID:    instance.InstanceID,
+  ContentState:  map[string]any{"status": "Delivered", "segmentsTotal": 4, "segmentsComplete": 4},
+  DismissalDate: &dismissAt,
+})
+```
+
 ## Reading segments
 
 The `APIClient` reads segments through the App API. List them with `ListSegments`, then page through the people in one:
