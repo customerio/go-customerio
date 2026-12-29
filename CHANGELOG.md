@@ -2,6 +2,15 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.26.0](https://github.com/customerio/go-customerio/compare/v3.25.0...v3.26.0) (2026-12-29)
+
+
+### Features
+
+* **live_notifications:** let a start or update say when the content goes out of date ([#173](https://github.com/customerio/go-customerio/issues/173)) ([34c3358](https://github.com/customerio/go-customerio/commit/34c3358e2cbdccf86ab519220b418f64159f0408))
+* **live_notifications:** let a start send its own instance_id ([#171](https://github.com/customerio/go-customerio/issues/171)) ([a7360ba](https://github.com/customerio/go-customerio/commit/a7360bab11327fc3d0788d4e701dafe543828a9c))
+* **live_notifications:** let an end set when iOS removes the activity ([#172](https://github.com/customerio/go-customerio/issues/172)) ([c1699a5](https://github.com/customerio/go-customerio/commit/c1699a53494f523c30b49bff7ec8706b782619ed))
+
 ## [3.25.0](https://github.com/customerio/go-customerio/compare/v3.24.1...v3.25.0) (2026-12-16)
 
 
