@@ -1802,7 +1802,18 @@ fmt.Println(status.State) // active, ended, expired or failed
 
 Set exactly one of `ID`, `Email`, `Phone` or `Internal` (the person's cio_id without the `cio_` prefix) in `Identifiers`; the person must already exist. On iOS a start is a push-to-start (iOS 17.2 or later): the device needs a push-to-start token for the notification type, and the request needs a `PushPayload` alert with a title and body. On Android it's an FCM data message the SDK renders. Without a `PushPayload`, an update or end is silent. A recently started activity can answer `404` from `GetLiveNotification` until it's processed.
 
-To make a start safe to retry, set `InstanceID` to your own [ULID](https://github.com/ulid/spec), generated in the last 24 hours and new for each person and activity. Repeating a start with the same `InstanceID` returns that ID and doesn't start a second activity; using it for another person or notification type gets a `409`. Leave it empty and Customer.io generates one. `Expiration` can be at most 8 hours from now, and an activity without one expires 8 hours after it starts.
+To make a start safe to retry, set `InstanceID` to your own [ULID](https://github.com/ulid/spec), generated in the last 24 hours and new for each person and activity. Repeating a start with the same `InstanceID` returns that ID and doesn't start a second activity; using it for another person or notification type gets a `409`. Leave it empty and Customer.io generates one. `Expiration` is when Customer.io marks the activity expired and stops sending updates or ends for it, at most 8 hours from now; without one, or with a time in the past, the activity expires 8 hours after it starts. It doesn't change anything on the person's phone.
+
+To tell an iPhone when the content goes out of date, like when a delivery should have arrived, point `StaleDate` at a unix timestamp in seconds, no more than 8 hours from now. At about that time, iOS tells your app's widget, which chooses what to show. On a start it must be in the future, or the start gets a `400`; set it at least a few minutes ahead, because an iPhone doesn't show an activity that arrives already out of date. On an update a time in the past means the content is out of date as soon as it arrives, and an update without `StaleDate` clears the earlier one, so set it on every update. Android ignores it. A negative value, or one more than 8 hours ahead (such as a timestamp in milliseconds), gets a `400`.
+
+```go
+staleAt := time.Now().Add(30 * time.Minute).Unix()
+_, err = client.UpdateLiveNotification(ctx, &customerio.UpdateLiveNotificationRequest{
+  InstanceID:   instance.InstanceID,
+  ContentState: map[string]any{"status": "Out for delivery", "segmentsTotal": 4, "segmentsComplete": 3},
+  StaleDate:    &staleAt,
+})
+```
 
 On iPhone, an ended activity's final content can stay on the Lock Screen for up to 4 hours. To choose when iOS removes it, point `DismissalDate` at a unix timestamp in seconds, up to 4 hours from now; `0` or a time in the past removes it right away. Leave it nil and iOS decides. Android ignores it. A negative value, or one more than 4 hours ahead (such as a timestamp in milliseconds), gets a `400`.
 

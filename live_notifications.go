@@ -88,10 +88,24 @@ type StartLiveNotificationRequest struct {
 	PushPayload *LiveNotificationPushPayload `json:"push_payload,omitempty"`
 	// DeepLink is a link to open when the person taps the activity.
 	DeepLink string `json:"deep_link,omitempty"`
-	// Expiration is when the activity expires, as a unix timestamp in
-	// seconds, no more than 8 hours in the future; a later one gets a 400.
-	// Zero expires the activity 8 hours after it starts.
+	// Expiration is when Customer.io marks the activity expired, as a unix
+	// timestamp in seconds, no more than 8 hours in the future; a later one
+	// gets a 400. After that, Customer.io doesn't send any more updates or
+	// ends for the activity. It doesn't change or remove anything on the
+	// person's phone: to tell an iPhone when the content is out of date, use
+	// StaleDate. Zero, or a time in the past, expires the activity 8 hours
+	// after it starts.
 	Expiration int64 `json:"expiration,omitempty"`
+	// StaleDate is when the activity's content goes out of date on an
+	// iPhone, like when a delivery should have arrived, as a unix timestamp
+	// in seconds. It must be in the future, and no more than 8 hours away.
+	// At about that time, iOS tells your app's widget, and your widget
+	// chooses what to show. Set it at least a few minutes ahead, because an
+	// iPhone doesn't show an activity that arrives after its stale date. Nil
+	// is not sent. Android ignores it. A value that isn't in the future, or
+	// one more than 8 hours ahead (such as a timestamp in milliseconds), gets
+	// a 400.
+	StaleDate *int64 `json:"stale_date,omitempty"`
 }
 
 // UpdateLiveNotificationRequest is the new content UpdateLiveNotification
@@ -114,6 +128,15 @@ type UpdateLiveNotificationRequest struct {
 	PushPayload *LiveNotificationPushPayload `json:"push_payload,omitempty"`
 	// DeepLink is a link to open when the person taps the activity.
 	DeepLink string `json:"deep_link,omitempty"`
+	// StaleDate is when the new content goes out of date on an iPhone, as a
+	// unix timestamp in seconds, up to 8 hours in the future. At about that
+	// time, iOS tells your app's widget, and your widget chooses what to
+	// show. If the time has already passed, the content is out of date as
+	// soon as it arrives. Nil is not sent, and an update without a stale
+	// date clears the earlier one, so set it on every update. Android
+	// ignores it. A negative value, or one more than 8 hours ahead (such as
+	// a timestamp in milliseconds), gets a 400.
+	StaleDate *int64 `json:"stale_date,omitempty"`
 }
 
 // EndLiveNotificationRequest is the activity EndLiveNotification ends.
