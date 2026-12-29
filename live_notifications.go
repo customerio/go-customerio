@@ -46,6 +46,16 @@ type LiveNotificationPushPayload struct {
 // Identifiers, NotificationType, Attributes and ContentState are required.
 // Empty optional fields are not sent.
 type StartLiveNotificationRequest struct {
+	// InstanceID is your own ID for the activity: a ULID you generated in
+	// the last 24 hours. Use a new one for each person and each activity. If
+	// you repeat a start with the same InstanceID, Customer.io returns a 200
+	// with that ID and doesn't start a second activity, even if the first
+	// start failed, so you can safely retry a start you got no response to.
+	// An InstanceID you already used for another person or another
+	// NotificationType gets a 409 (or a 200 that sends nothing, if that
+	// first start isn't processed yet), and one that isn't a recent ULID
+	// gets a 400. Leave it empty and Customer.io generates one.
+	InstanceID string `json:"instance_id,omitempty"`
 	// Identifiers is the person to start the activity for. Set exactly one
 	// of its fields.
 	Identifiers LiveNotificationIdentifiers `json:"identifiers"`
@@ -79,8 +89,8 @@ type StartLiveNotificationRequest struct {
 	// DeepLink is a link to open when the person taps the activity.
 	DeepLink string `json:"deep_link,omitempty"`
 	// Expiration is when the activity expires, as a unix timestamp in
-	// seconds, no more than 6 hours in the future. Zero expires the activity
-	// 6 hours after it starts.
+	// seconds, no more than 8 hours in the future; a later one gets a 400.
+	// Zero expires the activity 8 hours after it starts.
 	Expiration int64 `json:"expiration,omitempty"`
 }
 
@@ -183,9 +193,9 @@ type LiveNotificationStatus struct {
 
 // StartLiveNotification starts a live notification (an iOS Live Activity or
 // an Android live notification) for a person, by sending a POST to
-// /v1/live_notifications/start. Customer.io mints an instance ID for the new
-// activity and returns it; pass it to UpdateLiveNotification,
-// EndLiveNotification and GetLiveNotification.
+// /v1/live_notifications/start. It returns the activity's instance ID, the
+// InstanceID you sent or one Customer.io generated; pass it to
+// UpdateLiveNotification, EndLiveNotification and GetLiveNotification.
 //
 // On iOS this delivers a push-to-start event through APNs, so the person's
 // device must have a registered push-to-start token for the
