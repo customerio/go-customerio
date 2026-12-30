@@ -2,6 +2,13 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.27.0](https://github.com/customerio/go-customerio/compare/v3.26.0...v3.27.0) (2026-12-29)
+
+
+### Features
+
+* **live_notifications:** accept cio_id as a live notification identifier ([#176](https://github.com/customerio/go-customerio/issues/176)) ([f454833](https://github.com/customerio/go-customerio/commit/f454833030c485a1d9a43759f8fa55a11a8a2c40))
+
 ## [3.26.0](https://github.com/customerio/go-customerio/compare/v3.25.0...v3.26.0) (2026-12-29)
 
 
