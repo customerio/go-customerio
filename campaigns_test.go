@@ -3,6 +3,7 @@ package customerio_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -126,6 +127,79 @@ func TestListCampaigns(t *testing.T) {
 	}}
 	if !reflect.DeepEqual(campaigns, want) {
 		t.Errorf("want %#v got %#v", want, campaigns)
+	}
+}
+
+func TestListCampaignsTriggerFields(t *testing.T) {
+	// The API's shapes: webhook_id is a string, audience an object whose
+	// filters are JSON strings, and the attribute triggers JSON strings. A
+	// campaign of another kind leaves them out.
+	base := `"deduplicate_id":"9:1700000000","description":"","type":"%s","created":1700000000,"updated":1700000001,"active":true,"state":"running","actions":[],"first_started":1700000002,"tags":[],"scheduled_start":0,"scheduled_start_should_backfill":false,"scheduled_stop":0,"scheduled_stop_should_sunset":false`
+	response := `{"campaigns":[` +
+		`{"id":9,"name":"Hook",` + fmt.Sprintf(base, "webhook") + `,"webhook_id":"c0ffee12"},` +
+		`{"id":10,"name":"Members",` + fmt.Sprintf(base, "relationship") + `,"object_type_id":1,"filter_relationship_attributes":"{\"and\":[]}","audience":{"type":1,"person_filters":"{\"and\":[{\"attribute\":{\"field\":\"title\",\"operator\":\"eq\",\"value\":\"cto\"}}]}","relationship_filters":"{\"and\":[{\"relationship_attribute\":{\"type_id\":1,\"field\":\"role\",\"operator\":\"eq\",\"value\":\"admin\"}}]}"},"relationship_attribute_triggers":"{\"and\":[{\"relationship_attribute\":{\"type_id\":1,\"field\":\"trig\",\"operator\":\"eq\",\"value\":\"true\"}}]}"},` +
+		`{"id":11,"name":"Accounts",` + fmt.Sprintf(base, "object") + `,"object_type_id":2,"audience":{"type":1},"object_attribute_triggers":"{\"and\":[{\"object_attribute\":{\"type_id\":2,\"field\":\"plan\",\"operator\":\"eq\",\"value\":\"pro\"}}]}"},` +
+		`{"id":12,"name":"Onboarding",` + fmt.Sprintf(base, "segment") + `,"trigger_segment_ids":[90]}` +
+		`]}`
+	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
+		expectBroadcastGet(t, req, "/v1/campaigns", nil)
+	})
+	defer srv.Close()
+
+	campaigns, err := api.ListCampaigns(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(campaigns) != 4 {
+		t.Fatalf("expected 4 campaigns, got %d", len(campaigns))
+	}
+	type fields struct {
+		WebhookID                     string
+		Audience                      *customerio.CampaignAudience
+		ObjectAttributeTriggers       string
+		RelationshipAttributeTriggers string
+	}
+	want := []fields{{
+		WebhookID: "c0ffee12",
+	}, {
+		Audience: &customerio.CampaignAudience{
+			Type:                1,
+			PersonFilters:       `{"and":[{"attribute":{"field":"title","operator":"eq","value":"cto"}}]}`,
+			RelationshipFilters: `{"and":[{"relationship_attribute":{"type_id":1,"field":"role","operator":"eq","value":"admin"}}]}`,
+		},
+		RelationshipAttributeTriggers: `{"and":[{"relationship_attribute":{"type_id":1,"field":"trig","operator":"eq","value":"true"}}]}`,
+	}, {
+		Audience:                &customerio.CampaignAudience{Type: 1},
+		ObjectAttributeTriggers: `{"and":[{"object_attribute":{"type_id":2,"field":"plan","operator":"eq","value":"pro"}}]}`,
+	}, {
+		// Absent fields decode to their zero values.
+	}}
+	for i, c := range campaigns {
+		got := fields{c.WebhookID, c.Audience, c.ObjectAttributeTriggers, c.RelationshipAttributeTriggers}
+		if !reflect.DeepEqual(got, want[i]) {
+			t.Errorf("campaign %d: want %#v got %#v", c.ID, want[i], got)
+		}
+	}
+}
+
+func TestGetCampaignAudienceTypeZero(t *testing.T) {
+	// A relationship-triggered campaign whose audience is the person in the
+	// relationship: type 0 and no filters, still a non-nil Audience.
+	response := `{"campaign":{"id":10,"name":"Members","type":"relationship","state":"draft","active":false,"actions":[],"tags":[],"object_type_id":1,"audience":{"type":0}}}`
+	api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
+		expectBroadcastGet(t, req, "/v1/campaigns/10", nil)
+	})
+	defer srv.Close()
+
+	c, err := api.GetCampaign(context.Background(), 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Audience == nil || *c.Audience != (customerio.CampaignAudience{Type: 0}) {
+		t.Errorf("unexpected audience: %#v", c.Audience)
+	}
+	if c.WebhookID != "" || c.ObjectAttributeTriggers != "" || c.RelationshipAttributeTriggers != "" {
+		t.Errorf("expected empty trigger fields: %#v", c)
 	}
 }
 

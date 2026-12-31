@@ -215,6 +215,48 @@ func TestGetArchivedMessageWebhookAndEscapes(t *testing.T) {
 	}
 }
 
+func TestGetArchivedMessageHeaders(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		headers string
+		want    *[]customerio.ArchivedMessageHeader
+	}{
+		{"list", `[{"name":"X-Mailgun-Tag","value":"my-cool-tag"},{"name":"X-Custom-Header","value":"custom-value"}]`, &[]customerio.ArchivedMessageHeader{{Name: "X-Mailgun-Tag", Value: "my-cool-tag"}, {Name: "X-Custom-Header", Value: "custom-value"}}},
+		{"empty", `[]`, &[]customerio.ArchivedMessageHeader{}},
+		{"null", `null`, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			response := `{"archived_message":{"id":"abc","from":"sender@example.com","reply_to":"","bcc":"","cc":"","recipient":"person@example.com","subject":"Hello","body":"<p>Hi</p>","url":"","request_method":"","headers":` + tc.headers + `,"forgotten":false,"hide_body":false}}`
+			api, srv := broadcastReadServer(t, http.StatusOK, response, func(req *http.Request) {
+				expectBroadcastGet(t, req, "/v1/messages/abc/archived_message", nil)
+			})
+			defer srv.Close()
+
+			a, err := api.GetArchivedMessage(context.Background(), "abc")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(a.Headers, tc.want) {
+				t.Errorf("want %#v got %#v", tc.want, a.Headers)
+			}
+			if a.Subject != "Hello" || a.Recipient != "person@example.com" {
+				t.Errorf("unexpected archived message: %#v", *a)
+			}
+		})
+	}
+}
+
+// TestArchivedMessageStaysComparable fails to compile if ArchivedMessage
+// gains a field that makes it incomparable, which would break callers that
+// compare archived messages with ==.
+func TestArchivedMessageStaysComparable(t *testing.T) {
+	a := customerio.ArchivedMessage{ID: "abc", Headers: &[]customerio.ArchivedMessageHeader{{Name: "X-Tag", Value: "v"}}}
+	b := a
+	if a != b {
+		t.Error("expected equal archived messages")
+	}
+}
+
 func TestGetArchivedMessageError(t *testing.T) {
 	api, srv := broadcastReadServer(t, http.StatusTooManyRequests, `{"meta":{"error":"rate limited"}}`, func(req *http.Request) {
 		expectBroadcastGet(t, req, "/v1/messages/abc/archived_message", nil)
