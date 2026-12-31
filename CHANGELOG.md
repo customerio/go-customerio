@@ -2,6 +2,14 @@
 
 v3.14.0 through v3.18.0 are listed only on the [releases page](https://github.com/customerio/go-customerio/releases).
 
+## [3.28.0](https://github.com/customerio/go-customerio/compare/v3.27.0...v3.28.0) (2026-12-31)
+
+
+### Features
+
+* **campaigns:** read webhook, audience and trigger fields, and archived message headers ([#179](https://github.com/customerio/go-customerio/issues/179)) ([dd74244](https://github.com/customerio/go-customerio/commit/dd742449768adb01cba797fa8cbd83f40f85eb1d))
+* **customers:** add an IdentifierTypePhone constant ([#178](https://github.com/customerio/go-customerio/issues/178)) ([39f4b4a](https://github.com/customerio/go-customerio/commit/39f4b4a9fc1f4c709cb0e22915dab2af07961dee))
+
 ## [3.27.0](https://github.com/customerio/go-customerio/compare/v3.26.0...v3.27.0) (2026-12-29)
 
 
