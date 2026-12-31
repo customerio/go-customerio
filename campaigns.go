@@ -71,6 +71,36 @@ type Campaign struct {
 	// that way.
 	FilterObjectAttributes       string `json:"filter_object_attributes,omitempty"`
 	FilterRelationshipAttributes string `json:"filter_relationship_attributes,omitempty"`
+	// Audience is who starts a journey in an object- or relationship-triggered
+	// campaign. It is nil for other campaigns.
+	Audience *CampaignAudience `json:"audience,omitempty"`
+	// ObjectAttributeTriggers is the object attribute conditions that trigger
+	// an object-triggered campaign, and RelationshipAttributeTriggers the
+	// relationship attribute conditions that trigger a relationship-triggered
+	// campaign. The API returns each as a JSON-encoded string, like the
+	// filters above; they are empty when not set.
+	ObjectAttributeTriggers       string `json:"object_attribute_triggers,omitempty"`
+	RelationshipAttributeTriggers string `json:"relationship_attribute_triggers,omitempty"`
+
+	// WebhookID identifies the webhook trigger Customer.io generated for a
+	// webhook-triggered campaign. The API returns it as a string. It is
+	// empty for other campaigns.
+	WebhookID string `json:"webhook_id,omitempty"`
+}
+
+// CampaignAudience is the Audience of an object- or relationship-triggered
+// Campaign. The API returns it as an object whose filters are JSON-encoded
+// strings.
+type CampaignAudience struct {
+	// Type is the audience type: 0 is the person in the relationship
+	// (relationship-triggered campaigns only), 1 is every person related to
+	// the object, or only those matching the filters below.
+	Type int `json:"type"`
+	// PersonFilters and RelationshipFilters are the profile and relationship
+	// attribute filters on a type 1 audience, as JSON-encoded strings. They
+	// are empty when the audience isn't filtered that way.
+	PersonFilters       string `json:"person_filters,omitempty"`
+	RelationshipFilters string `json:"relationship_filters,omitempty"`
 }
 
 // CampaignAction is one message or webhook action of a campaign. It holds the

@@ -109,6 +109,19 @@ type ArchivedMessage struct {
 	RequestMethod string `json:"request_method"`
 	// Forgotten is true when the message's content is no longer kept.
 	Forgotten bool `json:"forgotten"`
+	// Headers holds the email or webhook headers the message was sent with.
+	// The API returns them as a list of name and value pairs; Headers is nil
+	// when the API returns null or leaves them out. It is a pointer so that
+	// ArchivedMessage stays comparable with ==.
+	Headers *[]ArchivedMessageHeader `json:"headers,omitempty"`
+}
+
+// ArchivedMessageHeader is one header in an ArchivedMessage.
+type ArchivedMessageHeader struct {
+	// Name is the header name.
+	Name string `json:"name"`
+	// Value is the header value.
+	Value string `json:"value"`
 }
 
 // ListMessages lists the deliveries across the workspace, with each one's
