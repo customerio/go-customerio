@@ -145,6 +145,19 @@ func TestGetCustomerAttributes(t *testing.T) {
 	checkCustomer(t, c)
 }
 
+func TestGetCustomerAttributesByPhone(t *testing.T) {
+	api, srv := broadcastReadServer(t, http.StatusOK, `{"customer":`+testCustomer+`}`, func(req *http.Request) {
+		expectBroadcastGet(t, req, "/v1/customers/+14155552671/attributes", url.Values{"id_type": {"phone"}})
+	})
+	defer srv.Close()
+
+	c, err := api.GetCustomerAttributes(context.Background(), "+14155552671", customerio.CustomerLookupOptions{IDType: customerio.IdentifierTypePhone})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkCustomer(t, c)
+}
+
 func TestGetCustomerAttributesDefaults(t *testing.T) {
 	api, srv := broadcastReadServer(t, http.StatusOK, `{"customer":`+testCustomer+`}`, func(req *http.Request) {
 		// A "/" in an ID is escaped, and no id_type is sent by default.

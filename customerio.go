@@ -204,6 +204,18 @@ const (
 	IdentifierTypeID    IdentifierType = "id"
 	IdentifierTypeEmail IdentifierType = "email"
 	IdentifierTypeCioID IdentifierType = "cio_id"
+
+	// IdentifierTypePhone identifies a person by their phone number, in
+	// E.164 format like "+14155552671". The customer lookups that take an
+	// IDType (GetCustomerAttributes, GetCustomersAttributes,
+	// GetCustomerSegments, GetCustomerActivities, GetCustomerMessages,
+	// GetCustomerRelationships, GetCustomerSubscriptionPreferences),
+	// ListActivities and segment membership (WithSegmentIDType) take it when
+	// phone is enabled as an identifier in your workspace settings; otherwise
+	// the API answers 400. MergeCustomers doesn't take it: the API refuses
+	// phone there, so MergeCustomers returns an "invalid id type" error
+	// without sending a request.
+	IdentifierTypePhone IdentifierType = "phone"
 )
 
 type Identifier struct {
