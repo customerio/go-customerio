@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -703,4 +704,41 @@ func TestMergeCustomers(t *testing.T) {
 				})
 			}
 		})
+}
+
+func TestMergeCustomersRefusesPhone(t *testing.T) {
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(srv.Close)
+
+	client := customerio.NewTrackClient("siteid", "apikey")
+	client.URL = srv.URL
+
+	phone := customerio.Identifier{Type: customerio.IdentifierTypePhone, Value: "+14155552671"}
+	email := customerio.Identifier{Type: customerio.IdentifierTypeEmail, Value: "person@example.com"}
+
+	for _, tc := range []struct {
+		name               string
+		primary, secondary customerio.Identifier
+		prefix             string
+	}{
+		{"primary", phone, email, "primary: "},
+		{"secondary", email, phone, "secondary: "},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := client.MergeCustomers(tc.primary, tc.secondary)
+			if err == nil {
+				t.Fatal("expected error")
+			}
+			if got := err.Error(); got != tc.prefix+"invalid id type" {
+				t.Errorf("expected %q, got %q", tc.prefix+"invalid id type", got)
+			}
+		})
+	}
+	if n := calls.Load(); n != 0 {
+		t.Errorf("expected no request, got %d", n)
+	}
 }

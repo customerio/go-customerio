@@ -208,7 +208,7 @@ if err := track.Delete("5"); err != nil {
 
 When you merge two people, you pick a primary person and merge a secondary, duplicate person into the primary person. The primary person remains after the merge and the secondary person is deleted. This process is permanent: you cannot recover the secondary person.
 
-Use `Identifier` structs to specify the primary and secondary people to merge. Each identifier specifies a type (`id`, `email`, or `cio_id`) and a value.
+Use `Identifier` structs to specify the primary and secondary people to merge. Each identifier specifies a type (`id`, `email`, or `cio_id`) and a value. Merging doesn't take `IdentifierTypePhone`: the API refuses `phone` here, so `MergeCustomers` returns an error without sending.
 
 ```go
 if err := track.MergeCustomers(
@@ -728,14 +728,14 @@ Later sends of the broadcast use the new content. Content made in Design Studio 
 
 ### Adding people to a manual segment
 
-Add customers to a manual segment by segment ID. Pass `customerio.WithSegmentIDType` to interpret the supplied ids as `email` or `cio_id` instead of the default `id`. [Learn more about adding customers to a segment](https://docs.customer.io/integrations/api/track/#tag/track-segments/add_to_segment).
+Add customers to a manual segment by segment ID. Pass `customerio.WithSegmentIDType` to interpret the supplied ids as `email`, `phone` (`customerio.IdentifierTypePhone`, E.164 numbers like `+14155552671`) or `cio_id` instead of the default `id`. [Learn more about adding customers to a segment](https://docs.customer.io/integrations/api/track/#tag/track-segments/add_to_segment).
 
 ```go
 // Arguments
 // segmentID (required) - the integer ID of the manual segment.
 // ids (required)       - a []string of customer identifiers.
 // opts (optional)      - SegmentOption values, e.g. WithSegmentIDType to choose
-//                        between "id" (default), "email", or "cio_id".
+//                        between "id" (default), "email", "phone", or "cio_id".
 
 if err := track.AddPeopleToSegment(context.Background(), 7, []string{"5", "6", "7"}); err != nil {
   // handle error
@@ -755,14 +755,14 @@ if err := track.AddPeopleToSegment(context.Background(), 7,
 
 ### Removing people from a manual segment
 
-Remove customers from a manual segment by segment ID. Pass `customerio.WithSegmentIDType` to interpret the supplied ids as `email` or `cio_id` instead of the default `id`. [Learn more about removing customers from a segment](https://docs.customer.io/integrations/api/track/#tag/track-segments/remove_from_segment).
+Remove customers from a manual segment by segment ID. Pass `customerio.WithSegmentIDType` to interpret the supplied ids as `email`, `phone` (`customerio.IdentifierTypePhone`, E.164 numbers like `+14155552671`) or `cio_id` instead of the default `id`. [Learn more about removing customers from a segment](https://docs.customer.io/integrations/api/track/#tag/track-segments/remove_from_segment).
 
 ```go
 // Arguments
 // segmentID (required) - the integer ID of the manual segment.
 // ids (required)       - a []string of customer identifiers to remove.
 // opts (optional)      - SegmentOption values, e.g. WithSegmentIDType to choose
-//                        between "id" (default), "email", or "cio_id".
+//                        between "id" (default), "email", "phone", or "cio_id".
 
 if err := track.RemovePeopleFromSegment(context.Background(), 7, []string{"5", "6"}); err != nil {
   // handle error
